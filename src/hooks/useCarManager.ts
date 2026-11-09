@@ -68,7 +68,10 @@ export const useCarManager = () => {
     const newCar: Car = {
       id:       Date.now().toString(),
       brand, model, year,
-      nickname: nickname || `${brand} ${model}`,
+      // Boşsa boş kalır — her ekran zaten `nickname || "Marka Model"` gösteriyor;
+      // eskiden "Marka Model" takma ad olarak kaydedildiği için araç kartında
+      // aynı metin iki satır üst üste görünüyordu.
+      nickname: nickname.trim(),
       records:  [],
     };
     try {

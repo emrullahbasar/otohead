@@ -165,7 +165,12 @@ export const rotateClientId = async (): Promise<string> => {
   await database.runAsync(`DELETE FROM client_config WHERE key = 'clientSecret'`);
   // Eski kimliğe ait önbellekler yeni kimlikte geçersizdir.
   await database.runAsync(
-    `DELETE FROM client_config WHERE key IN ('pushTokenSent', 'lastSuggestion', 'lastEvaluation', 'dismissedSuggestion', 'dismissedEvaluation')`
+    `DELETE FROM client_config WHERE key IN (
+      'pushTokenSent', 'lastSuggestion', 'lastEvaluation', 'lastSellEstimate',
+      'dismissedSuggestion', 'dismissedEvaluation', 'dismissedSellEstimate',
+      'unread_suggestion_reply', 'unread_evaluation_reply',
+      'tabSeenSuggestion', 'tabSeenEvaluation', 'tabSeenSell'
+    )`
   );
   return newId;
 };

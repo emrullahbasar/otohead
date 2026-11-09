@@ -71,8 +71,17 @@ export const styles = StyleSheet.create({
     color: t.color.text.muted,
     marginBottom: 2,
   },
-  fuelGrid: {
+  // Izgaranın altına da (tek araçlı hâldeki gibi) "YAKIT KAYDI" etiketi
+  // gelsin diye ızgara + etiket bu sarmalayıcıda dikey ortalanır.
+  fuelGridWrap: {
     flex: 1,
+    justifyContent: 'center',
+    paddingBottom: t.spacing.md,
+  },
+  fuelGridLabel: {
+    marginTop: 0,
+  },
+  fuelGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -210,6 +219,7 @@ export const styles = StyleSheet.create({
   // ── Footer ──
   footer: {
     paddingTop: t.spacing['2xl'],
+    paddingHorizontal: t.spacing.base,
     alignItems: 'center',
   },
   footerText: {
@@ -217,6 +227,7 @@ export const styles = StyleSheet.create({
     // Eskiden border rengiyle (#E2E8F0) yazılıyordu — kontrastı 1,16:1, beyaz
     // zeminde fiilen görünmüyordu ("Gizlilik ve Veriler" bağlantısı dahil).
     color: t.color.text.muted,
+    textAlign: 'center',
   },
 });
 

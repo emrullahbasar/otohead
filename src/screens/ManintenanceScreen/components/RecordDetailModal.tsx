@@ -88,10 +88,13 @@ export const RecordDetailModal = ({
 
   if (!detailRecord) return null;
 
+  // Düzenlemede tür değiştirildiyse (ör. Periyodik Bakım → Muayene) alanlar
+  // yeni türe göre gösterilsin — interval'deki gibi editType öncelikli.
+  const currentType = editType || detailRecord.type;
   const isDateType =
-    detailRecord.type === 'Muayene' ||
-    detailRecord.type === 'Sigorta' ||
-    detailRecord.type === 'Kasko';
+    currentType === 'Muayene' ||
+    currentType === 'Sigorta' ||
+    currentType === 'Kasko';
 
   const interval = KM_INTERVALS[editType || detailRecord.type];
 

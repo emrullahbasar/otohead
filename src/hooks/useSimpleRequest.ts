@@ -169,7 +169,8 @@ export const useSimpleRequest = () => {
     setName('');
     setIlanNo('');
     setMessage('');
-  }, []);
+    // clientId bağımlılığı şart — boş bağımlılıkla yedek markAsSeen hiç çalışmıyordu.
+  }, [clientId]);
 
   // Uzman hiç yanıtlamazsa kullanıcı sonsuza kadar "İnceleniyor" ekranında
   // kilitli kalmasın diye bekleyen isteği geri çeker.

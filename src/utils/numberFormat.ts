@@ -47,3 +47,32 @@ export const formatAmountDisplay = (value: string | number): string => {
   const intFmt = isNaN(intNum) ? '0' : intNum.toLocaleString('tr-TR');
   return decRaw !== undefined ? `${intFmt},${decRaw}` : intFmt;
 };
+
+// Yalnızca boşluk (satır sonu DEĞİL): "\s" satır sonlarını da kapsadığı için
+// alt alta iki fiyat tek bir dev sayıya birleşiyordu.
+const PURE_NUMBER = /^[\d. ]+$/;
+const RANGE_SEP = /\s*[-–]\s*/;
+
+const formatIfNumeric = (part: string): string | null => {
+  if (!PURE_NUMBER.test(part)) return null;
+  const digits = part.replace(/[^\d]/g, '');
+  return digits ? formatWholeNumberDisplay(digits) : null;
+};
+
+// Uzmanın Sheets'e elle yazdığı fiyat — tek rakam ("1750000"), noktalı rakam
+// ("1.750.000") ya da aralık ("750.000-850.000") olabilir; hepsi noktalanıp tek
+// "TL" ekiyle gösterilir. Harf/açıklama içeriyorsa olduğu gibi bırakılır.
+// Salt rakam yazılmış hücreyi Sheets sayı olarak döndürdüğü için number da kabul edilir.
+export const formatPriceText = (raw: string | number): string => {
+  // Hücrede (eski davranıştan kalma) alt alta birden fazla fiyat varsa en
+  // sonuncusu uzmanın güncel tahminidir.
+  const lines = String(raw).split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const asString = lines[lines.length - 1] ?? '';
+  const rangeParts = asString.split(RANGE_SEP);
+  if (rangeParts.length === 2) {
+    const [a, b] = rangeParts.map(formatIfNumeric);
+    if (a && b) return `${a} - ${b} TL`;
+  }
+  const single = formatIfNumeric(asString);
+  return single ? `${single} TL` : asString;
+};

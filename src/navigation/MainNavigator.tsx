@@ -9,13 +9,16 @@ import { findDanismanlikAlerts } from '../services/danismanlikAlerts';
 import { getConfig, setConfig } from '../services/database';
 
 // "Görüldü" takip anahtarları — rozet, kullanıcı ilgili sekmeye girip durumu
-// gördüğünde söner (bakımın kendisi düzelmiş olmasa bile). Mevcut Mesajlar
-// içi "okunmadı" noktasından (unread_suggestion_reply/unread_evaluation_reply)
-// BİLEREK ayrı tutuldu — o, yalnızca Mesajlar açılınca söner; bu rozet ise
+// gördüğünde söner (bakımın kendisi düzelmiş olmasa bile). Kayıtlarım
+// düğmesindeki "okunmadı" noktasından (unread_suggestion_reply/unread_evaluation_reply)
+// BİLEREK ayrı tutuldu — o, yalnızca ilgili kayıt açılınca söner; bu rozet ise
 // sekmeye girince söner.
 const SEEN_MAINTENANCE_KEY  = 'seenMaintenanceAlertKey';
-const SEEN_SUGGESTION_KEY   = 'tabSeenSuggestion';
-const SEEN_EVALUATION_KEY   = 'tabSeenEvaluation';
+const SEEN_DANISMANLIK_KEYS = {
+  suggestion: 'tabSeenSuggestion',
+  evaluation: 'tabSeenEvaluation',
+  sell:       'tabSeenSell',
+} as const;
 
 import HomeScreen        from '../screens/HomeScreen/HomeScreen';
 import FuelScreen        from '../screens/FuelScreen/FuelScreen';
@@ -100,9 +103,8 @@ function MainNavigatorInner() {
     findDanismanlikAlerts().then(async alerts => {
       let unseen = false;
       for (const a of alerts) {
-        const key = a.target === 'suggestion' ? SEEN_SUGGESTION_KEY : SEEN_EVALUATION_KEY;
-        const seen = await getConfig(key);
-        if (seen !== a.requestId) { unseen = true; break; }
+        const seen = await getConfig(SEEN_DANISMANLIK_KEYS[a.target]);
+        if (seen !== a.signature) { unseen = true; break; }
       }
       setHasDanismanlikAlert(unseen);
     }).catch(() => {});
@@ -111,8 +113,7 @@ function MainNavigatorInner() {
   const markDanismanlikSeen = useCallback(() => {
     findDanismanlikAlerts().then(alerts => {
       alerts.forEach(a => {
-        const key = a.target === 'suggestion' ? SEEN_SUGGESTION_KEY : SEEN_EVALUATION_KEY;
-        setConfig(key, a.requestId).catch(() => {});
+        setConfig(SEEN_DANISMANLIK_KEYS[a.target], a.signature).catch(() => {});
       });
       setHasDanismanlikAlert(false);
     }).catch(() => {});

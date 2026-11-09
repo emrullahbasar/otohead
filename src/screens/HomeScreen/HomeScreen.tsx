@@ -40,7 +40,7 @@ const MENU_ITEMS: {
     tab: "Araç Öneri",
     icon: require("../../../assets/icons/consulting.png"),
     title: "Danışmanlık",
-    sub: "Uzman ekibimizden araç önerisi ve değerlendirme alın",
+    sub: "Uzmandan araç önerisi ve değerlendirme alın",
   },
 ];
 
@@ -69,7 +69,7 @@ export default function HomeScreen() {
       {/* ── HEADER ── */}
       <ScreenHeader
         title="OtoHead"
-        subtitle="Aracınızı takip edin, masrafları kontrol altında tutun"
+        subtitle="Doğru aracı seç, sahip olduğun aracı kolayca yönet."
       />
 
       {/* ── STATS ── */}
@@ -132,24 +132,29 @@ export default function HomeScreen() {
               )}
 
               {fuelCars.length > 1 && (
-                <View style={styles.fuelGrid}>
-                  {fuelCars.map(car => (
-                    <Pressable
-                      key={car.id}
-                      style={({ pressed }) => [
-                        styles.fuelGridCell,
-                        pressed && styles.statCardPressed,
-                      ]}
-                      onPress={() => navigation.navigate("Yakıt", { carId: car.id, ts: Date.now() })}
-                    >
-                      <Text style={styles.fuelGridCarName} allowFontScaling={false} numberOfLines={1}>
-                        {car.name}
-                      </Text>
-                      <Text style={styles.fuelGridCount} allowFontScaling={false}>
-                        {car.count}
-                      </Text>
-                    </Pressable>
-                  ))}
+                <View style={styles.fuelGridWrap}>
+                  <View style={styles.fuelGrid}>
+                    {fuelCars.map(car => (
+                      <Pressable
+                        key={car.id}
+                        style={({ pressed }) => [
+                          styles.fuelGridCell,
+                          pressed && styles.statCardPressed,
+                        ]}
+                        onPress={() => navigation.navigate("Yakıt", { carId: car.id, ts: Date.now() })}
+                      >
+                        <Text style={styles.fuelGridCarName} allowFontScaling={false} numberOfLines={1}>
+                          {car.name}
+                        </Text>
+                        <Text style={styles.fuelGridCount} allowFontScaling={false}>
+                          {car.count}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Text style={[styles.statLabel, styles.fuelGridLabel]} allowFontScaling={false} numberOfLines={1}>
+                    YAKIT KAYDI
+                  </Text>
                 </View>
               )}
             </View>
@@ -232,8 +237,8 @@ export default function HomeScreen() {
             Gizlilik ve Veriler
           </Text>
         </Pressable>
-        <Text style={styles.footerText}>
-          OtoHead • Türkiye'nin Araç Yönetim Uygulaması
+        <Text style={styles.footerText} numberOfLines={1} adjustsFontSizeToFit>
+          OtoHead • Araç Danışmanlık ve Takip Uygulaması
         </Text>
       </View>
       <PrivacyModal visible={showPrivacy} onClose={() => setShowPrivacy(false)} />

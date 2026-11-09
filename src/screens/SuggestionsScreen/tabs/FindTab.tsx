@@ -1,63 +1,28 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, Pressable, ActivityIndicator, Alert,
 } from 'react-native';
 import { styles } from '../styles';
 import { tokens } from '../../../config/tokens';
 import { SuggestionForm } from '../components/SuggestionForm';
-import { MessageHistoryButton } from '../components/MessageHistoryButton';
-import { ConversationModal } from '../components/ConversationModal';
 import { useSuggestion } from '../../../hooks/useSuggestion';
-import { useConversationHistory } from '../../../hooks/useConversationHistory';
-import { useUnreadReply } from '../../../hooks/useUnreadReply';
-import { sendFollowUp } from '../../../services/suggestionApi';
 
 const t = tokens;
 
 interface Props {
   suggestion: ReturnType<typeof useSuggestion>;
+  onOpenRecords: (requestId?: string | null) => void;
 }
 
-export default function FindTab({ suggestion }: Props) {
+export default function FindTab({ suggestion, onOpenRecords }: Props) {
   const scrollRef = useRef<ScrollView>(null);
-  const history = useConversationHistory('suggestion');
-  const [showHistory, setShowHistory] = useState(false);
   const hasAnswer = suggestion.suggestion?.status === 'HAZIR' || suggestion.suggestion?.status === 'GÖRÜLDÜ';
-  const { unread, markSeen } = useUnreadReply('unread_suggestion_reply', suggestion.suggestion?.requestId, hasAnswer);
-
-  const openHistory = () => {
-    setShowHistory(true);
-    history.load();
-    markSeen();
-  };
-
-  // Uzman en az bir kez yanıtladıysa ve kalan hakkı varsa, Mesajlar ekranından
-  // yeni bir istek açmadan doğrudan takip mesajı gönderilebilir. Gönderim
-  // sonrası ana durumu (BEKLİYOR'a döndüğü için) tazeleriz — geçmiş listesini
-  // hemen yenilemiyoruz, çünkü BEKLİYOR olan satır handleHistory'de görünmez
-  // (yalnızca yanıtlanmış istekler listelenir); uzman yeniden yanıtlayınca
-  // bir sonraki açılışta tam sohbet (eski + yeni) zaten görünür.
-  const handleSendFollowUp = async (message: string) => {
-    await sendFollowUp(message, 'suggestion');
-    suggestion.forceCheck();
-    // Gönderilen mesajın sohbette hemen kendi balonuyla görünmesi için geçmiş
-    // zorla yeniden yüklenir — aksi halde eski (bir kereye mahsus) önbellek
-    // gösterilmeye devam eder ve mesaj sanki hiç gönderilmemiş gibi görünürdü.
-    history.load(true);
-  };
 
   // Doğrulama/gönderim hatası sayfanın üstünde gösterilir; kullanıcı aşağıdaki
   // düğmeye basmış olabilir, hatayı görsün diye yukarı kaydır.
   useEffect(() => {
     if (suggestion.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, [suggestion.error]);
-
-  // Form (else dalı) uzun bir ScrollView olduğu için "Mesajlar" düğmesi orada
-  // sabit/floating değil, içerikle birlikte kayan (inline) bir düğme olarak
-  // gösterilir — aksi halde kaydırınca "Kullanım amacı" kutusunun üzerine
-  // biniyordu. Diğer (cevap hazır/bekliyor/gönderildi) durumlar kaydırılmayan
-  // sabit ekranlar olduğu için orada normal sabit düğme kullanılır.
-  const isFormState = !hasAnswer && suggestion.suggestion?.status !== 'BEKLİYOR' && !suggestion.submitted;
 
   let content: React.ReactNode;
 
@@ -69,15 +34,32 @@ export default function FindTab({ suggestion }: Props) {
           Yanıtınız Hazır!
         </Text>
         <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22, marginBottom: t.spacing.xl }]}>
-          Uzman yanıtını Mesajlar bölümünden görüntüleyebilirsiniz.
+          Uzman yanıtını görüntüleyebilir, dilerseniz uzmana mesaj yazabilirsiniz.
         </Text>
-        <Pressable style={styles.button} onPress={openHistory}>
-          <Text style={styles.buttonText}>💬 Mesajları Görüntüle</Text>
+        <Pressable style={styles.button} onPress={() => onOpenRecords(suggestion.suggestion?.requestId)}>
+          <Text style={styles.buttonText}>Yanıtı Görüntüle</Text>
         </Pressable>
         <Pressable style={{ marginTop: t.spacing.lg, padding: t.spacing.sm }} onPress={suggestion.resetSubmitted}>
           <Text style={{ ...t.typography.bodySm, color: t.color.brand.primary, textAlign: 'center', fontWeight: '600' }}>
             Yeni Öneri İste
           </Text>
+        </Pressable>
+      </View>
+    );
+  } else if (suggestion.suggestion?.status === 'BEKLİYOR' && suggestion.suggestion.recommendation) {
+    // Uzman zaten yanıtlamış, kullanıcı Kayıtlarım'dan takip mesajı göndermiş:
+    // istek yeni değil, iptal edilemez — yalnızca yanıtı/mesajlaşmayı gösterir.
+    content = (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
+        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>💬</Text>
+        <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
+          Mesajınız Uzmana İletildi
+        </Text>
+        <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22, marginBottom: t.spacing.xl }]}>
+          Uzmanımız mesajınızı yanıtlayınca bildirim alacaksınız.
+        </Text>
+        <Pressable style={styles.button} onPress={() => onOpenRecords(suggestion.suggestion?.requestId)}>
+          <Text style={styles.buttonText}>Mesajları Görüntüle</Text>
         </Pressable>
       </View>
     );
@@ -132,8 +114,8 @@ export default function FindTab({ suggestion }: Props) {
           İsteğiniz Alındı!
         </Text>
         <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22 }]}>
-          Uzman ekibimiz en kısa sürede araç önerinizi hazırlayacaktır. Yanıtınız hazır olduğunda
-          Mesajlar bölümünde görünecektir.
+          Uzman ekibimiz en kısa sürede araç önerinizi hazırlayacaktır. İsteğinizi ve yanıtı
+          Kayıtlarım bölümünden takip edebilirsiniz.
         </Text>
         <Pressable
           style={[styles.button, { marginTop: t.spacing.xl }, suggestion.checkingStatus && styles.buttonDisabled]}
@@ -157,12 +139,9 @@ export default function FindTab({ suggestion }: Props) {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm, padding: t.spacing.base, paddingBottom: 0 }}>
-          <Text style={[styles.headerSub, { flex: 1 }]}>
-            Kriterlerinize uygun araç önerisi almak için aşağıdaki formu doldurun. Uzman ekibimiz en kısa sürede size geri dönüş yapacaktır.
-          </Text>
-          <MessageHistoryButton inline onPress={openHistory} unread={unread} />
-        </View>
+        <Text style={[styles.headerSub, { padding: t.spacing.base, paddingBottom: 0 }]}>
+          Kriterlerinize uygun araç önerisi almak için aşağıdaki formu doldurun. Uzman ekibimiz en kısa sürede size geri dönüş yapacaktır.
+        </Text>
         {suggestion.error !== '' && (
           <View style={[styles.errorBox, { margin: t.spacing.base }]}>
             <Text style={styles.errorText}>⚠️ {suggestion.error}</Text>
@@ -198,22 +177,5 @@ export default function FindTab({ suggestion }: Props) {
     );
   }
 
-  return (
-    <View style={{ flex: 1 }}>
-      {content}
-      {!isFormState && <MessageHistoryButton onPress={openHistory} unread={unread} />}
-      <ConversationModal
-        visible={showHistory}
-        onClose={() => setShowHistory(false)}
-        title="Öneri Geçmişi"
-        entries={history.entries}
-        loading={history.loading}
-        loaded={history.loaded}
-        error={history.error}
-        canFollowUp={hasAnswer}
-        remaining={suggestion.suggestion?.remaining ?? null}
-        onSend={handleSendFollowUp}
-      />
-    </View>
-  );
+  return <View style={{ flex: 1 }}>{content}</View>;
 }

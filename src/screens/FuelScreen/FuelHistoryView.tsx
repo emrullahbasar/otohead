@@ -30,9 +30,11 @@ export default function FuelHistoryView({ filteredHistory, historyLength, filter
     return <Text style={styles.emptyText}>Henüz yakıt kaydı bulunmuyor.</Text>;
   }
 
+  // tr-TR biçimi ("1.234,50") — uygulamanın geri kalanındaki tutarlarla aynı;
+  // toFixed(2) İngilizce "1234.50" gösteriyordu.
   const totalCost = filteredHistory
     .reduce((sum, item) => sum + item.pricePerLiter * item.totalLiters, 0)
-    .toFixed(2);
+    .toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <>

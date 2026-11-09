@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import {
   applySmartReminders,
+  cancelRecordReminders,
   sendRecordCreatedNotification,
 } from '../notifications';
 
@@ -108,8 +109,12 @@ export const useMaintenanceReminders = () => {
 
       if (!finalNextDate && result.nextDate) finalNextDate = result.nextDate;
       if (!finalNextKm   && result.nextKm)   finalNextKm   = result.nextKm;
-    } else if (carName) {
-      await sendRecordCreatedNotification(carName, `${editType} güncellendi`);
+    } else {
+      // Tür, hatırlatıcısı olan bir türden (ör. Muayene) olmayan bir türe
+      // çevrildiyse eski kayda bağlı alarmlar kalmasın — applySmartReminders
+      // bu dalda çağrılmadığı için onları başka hiçbir şey iptal etmiyordu.
+      await cancelRecordReminders(recordId);
+      if (carName) await sendRecordCreatedNotification(carName, `${editType} güncellendi`);
     }
 
     return { nextDate: finalNextDate, nextKm: finalNextKm };

@@ -151,6 +151,10 @@ export const useSellEstimate = () => {
     if (!pkg.trim())    return 'Motor seçeneği ve araç paketi zorunludur.';
     if (!year.trim())   return 'Model yılı zorunludur.';
     if (!km.trim())     return 'Kilometre zorunludur.';
+    // Alan yalnızca rakam kabul eder (en fazla 9 hane); 2 milyon km üstü
+    // neredeyse kesin bir yazım hatasıdır (fazladan basılmış bir sıfır gibi).
+    const kmValue = parseInt(km, 10);
+    if (!Number.isFinite(kmValue) || kmValue > 2_000_000) return 'Geçerli bir kilometre giriniz.';
     return null;
   };
 

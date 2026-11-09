@@ -9,11 +9,6 @@ export default {
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
-    splash: {
-      image: './assets/splash-icon.png',
-      resizeMode: 'contain',
-      backgroundColor: '#062651',
-    },
     ios: {
       supportsTablet: false,
       bundleIdentifier: 'com.emrullah4.otohead',
@@ -59,6 +54,14 @@ export default {
       'expo-sqlite',
       'expo-notifications',
       [
+        'expo-splash-screen',
+        {
+          image: './assets/splash-icon.png',
+          resizeMode: 'contain',
+          backgroundColor: '#062651',
+        },
+      ],
+      [
         'expo-image-picker',
         {
           cameraPermission: 'Yakıt fişini taramak için kamera gereklidir.',
@@ -74,6 +77,12 @@ export default {
           },
           android: {
             minSdkVersion: 24,
+            // R8/ProGuard: release build'de kullanılmayan kodu/kaynakları
+            // kırpar ve obfuscate eder — APK/AAB boyutunu düşürür. Kullanıcı
+            // kararıyla bir sonraki production build'e ertelenmişti, şimdi
+            // bu build o "sonraki" — bkz. sohbet geçmişi standing hatırlatma.
+            enableProguardInReleaseBuilds: true,
+            enableShrinkResourcesInReleaseBuilds: true,
           },
         },
       ],

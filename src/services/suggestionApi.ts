@@ -104,31 +104,6 @@ export interface SellEstimateResult {
   createdAt:   string | null;
 }
 
-export interface SuggestionHistoryItem {
-  requestId:      string;
-  name:           string | null;
-  budget:         string;
-  yearMin:        string;
-  yearMax:        string;
-  brand:          string | null;
-  fuel:           string;
-  caseType:       string[] | string;
-  description:    string | null;
-  createdAt:      string;
-  recommendation: string | null;
-  status:         SuggestionStatus;
-}
-
-export interface EvaluationHistoryItem {
-  requestId: string;
-  name:      string | null;
-  ilanNo:    string | null;
-  message:   string | null;
-  createdAt: string;
-  answer:    string | null;
-  status:    SuggestionStatus;
-}
-
 const AUTH_ERROR = 'Yetkisiz istek.';
 const REGISTER_REFUSED = 'Kayıt oluşturulamadı.';
 const REQUEST_TIMEOUT_MS = 35000;
@@ -453,37 +428,53 @@ export async function sendFollowUp(
   }
 }
 
-// "Yeni Öneri İste"/"Yeni İstek Gönder" sonrası eski cevap yalnızca yerelde
-// gizlenir (bkz. useSuggestionStatus/useSimpleRequest), sunucudaki kayıt hep
-// durur — kullanıcı Öneriler sekmesinden geçmiş uzman cevaplarını görebilsin
-// diye bu liste çekilir.
-export async function fetchSuggestionHistory(): Promise<SuggestionHistoryItem[]> {
-  return withAuthRetry(({ clientId, secret }) => retryOnTransient(async () => {
-    const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'history', clientId, secret, target: 'suggestion' }),
-    });
-    if (!response.ok) throw new Error('Geçmiş yüklenemedi.');
-    const result = await readJson(response);
-    if (!result.success) throw new Error(result.error || 'Bir hata oluştu.');
-    return (result.items || []) as SuggestionHistoryItem[];
-  }));
+export type ConsultingRecordType = 'suggestion' | 'evaluation' | 'sell';
+export type ConsultingRecordStatus = 'BEKLİYOR' | 'HAZIR' | 'GÖRÜLDÜ' | 'İPTAL EDİLDİ';
+
+export interface ConsultingRecord {
+  type:      ConsultingRecordType;
+  requestId: string;
+  name:      string | null;
+  createdAt: string;
+  status:    ConsultingRecordStatus;
+  answer:    string | null;
+  // Uzmana gönderilebilecek kalan takip mesajı hakkı (yalnızca kriter/alım
+  // istekleri; satış tahmininde takip mesajı yok).
+  remaining?: number | null;
+  details: {
+    brand?:       string;
+    budget?:      string;
+    yearMin?:     string;
+    yearMax?:     string;
+    caseType?:    string;
+    fuel?:        string;
+    gear?:        string;
+    message?:     string;
+    ilanNo?:      string;
+    model?:       string;
+    package?:     string;
+    year?:        string;
+    km?:          string;
+    heavyDamage?: boolean;
+    panels?:      Partial<SellPanels>;
+  };
 }
 
-export async function fetchEvaluationHistory(): Promise<EvaluationHistoryItem[]> {
+// Danışmanlık Kayıtlarım — üç akıştaki tüm istekler (yanıt bekleyen ve iptal
+// edilenler dahil), en yeniden eskiye. Mesajlar ekranının aksine uzman
+// yanıtlamadan önce de kullanıcı ne gönderdiğini görebilsin diye.
+export async function fetchConsultingRecords(): Promise<ConsultingRecord[]> {
   return withAuthRetry(({ clientId, secret }) => retryOnTransient(async () => {
     const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
       method: 'POST',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'history', clientId, secret, target: 'evaluation' }),
+      body: JSON.stringify({ action: 'records', clientId, secret }),
     });
-    if (!response.ok) throw new Error('Geçmiş yüklenemedi.');
+    if (!response.ok) throw new Error('Kayıtlar yüklenemedi.');
     const result = await readJson(response);
     if (!result.success) throw new Error(result.error || 'Bir hata oluştu.');
-    return (result.items || []) as EvaluationHistoryItem[];
+    return (result.items || []) as ConsultingRecord[];
   }));
 }
 

@@ -13,6 +13,7 @@ const SELL_PANEL_COLUMNS = [
 const MAX_CELL_LENGTH = 2000; // tek hücreye yazılacak metin üst sınırı
 const CLIENT_CACHE_TTL = 3600; // saniye — doğrulanmış secret hash'i önbellekte bu kadar tutulur
 const MAX_FOLLOWUPS = 5; // uzman ilk kez yanıtladıktan sonra kullanıcının gönderebileceği takip mesajı hakkı
+const FOLLOWUP_MAX_LENGTH = 500; // tek takip mesajının üst sınırı (istemcideki sabitle aynı)
 
 // Sheets sekmesi her açıldığında üstte "Danışmanlık" menüsü belirir — uzman
 // yanıt hücresini elle silip yeniden yazmak zorunda kalmasın diye eklendi
@@ -53,12 +54,19 @@ function addReplyToActiveRow() {
 
   const result = ui.prompt('Yanıt Ekle', 'Müşteriye gönderilecek yanıtı yazın:', ui.ButtonSet.OK_CANCEL);
   if (result.getSelectedButton() !== ui.Button.OK) return;
-  const reply = sanitizeCell_(String(result.getResponseText() || '').trim());
+  // Formül kaçışı aşağıda BİRLEŞTİRİLMİŞ metne uygulanır; burada sanitizeCell_
+  // kullanılsaydı başa eklenen ' işareti, eski yanıtın altına eklenince metnin
+  // ortasında görünür kalırdı.
+  const reply = String(result.getResponseText() || '').trim().slice(0, MAX_CELL_LENGTH);
   if (!reply) return;
 
   const cell = sheet.getRange(row, answerCol);
   const existing = String(cell.getValue() || '').trim();
-  cell.setValue(existing ? existing + '\n\n' + reply : reply);
+  // Satış satırında tek bir fiyat vardır: yeni yanıt eskisini DÜZELTİR (yerine
+  // yazılır). Eskiden altına eklendiği için uygulama "750000\n\n800000"ı tek
+  // sayı sanıp "750.000.800.000 TL" gösteriyordu.
+  const combined = name === SELL_SHEET_NAME || !existing ? reply : existing + '\n\n' + reply;
+  cell.setValue(escapeFormula_(combined));
   sheet.getRange(row, statusCol).setValue('HAZIR');
 
   // Bildirim burada DOĞRUDAN gönderilir, onSheetEdit tetikleyicisinin bu iki
@@ -126,8 +134,12 @@ function hash_(value) {
   return bytes.map(b => ((b < 0 ? b + 256 : b).toString(16)).padStart(2, '0')).join('');
 }
 
+// Uygulama clientId'yi uuidv4 ile üretir; yalnızca harf/rakam/tire kabul edilir.
+// Eskiden yalnızca uzunluk kontrol ediliyordu ve register ucu clientId'yi
+// sanitizeCell_ olmadan Clients sayfasına yazıyordu — "=IMAGE(...)" gibi bir
+// kimlikle Sheets'e formül enjekte edilebiliyordu.
 function isValidId_(clientId) {
-  return typeof clientId === 'string' && clientId.length > 0 && clientId.length <= 100;
+  return typeof clientId === 'string' && /^[A-Za-z0-9-]{8,100}$/.test(clientId);
 }
 
 function clientCacheKey_(clientId) {
@@ -210,6 +222,15 @@ function isValidClient_(clientId, secret) {
 // Hücre değeri '=', '+', '-' veya '@' ile başlıyorsa Sheets bunu
 // formül sanıp çalıştırabilir — başına tek tırnak ekleyerek metne çeviriyoruz.
 // ───────────────────────────────────────────────────────────
+// sanitizeCell_'ın kısaltma YAPMAYAN hâli — mevcut hücre metnine ekleme yapılan
+// yerler için (takip mesajı, uzmanın ek yanıtı). Hücre okununca baştaki tek
+// tırnak düşer; "- Toyota Corolla" gibi tireyle başlayan bir metne ekleme yapıp
+// geri yazınca Sheets onu formül sanıp hücreyi #ERROR! yapıyordu.
+function escapeFormula_(value) {
+  const s = String(value == null ? '' : value);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+
 function sanitizeCell_(value) {
   let s = String(value == null ? '' : value);
   if (s.length > MAX_CELL_LENGTH) s = s.slice(0, MAX_CELL_LENGTH);
@@ -238,7 +259,7 @@ function doPost(e) {
     if ((action === 'submit' || action === 'evalSubmit' || action === 'sellSubmit' || action === 'followUp') && !checkActionRateLimit_(data.clientId, 'submit', 5)) {
       return response({ success: false, error: 'Çok fazla istek. Lütfen biraz sonra tekrar deneyin.' });
     }
-    if ((action === 'check' || action === 'checkEval' || action === 'checkSell' || action === 'history') && !checkActionRateLimit_(data.clientId, 'check', 30)) {
+    if ((action === 'check' || action === 'checkEval' || action === 'checkSell' || action === 'history' || action === 'records') && !checkActionRateLimit_(data.clientId, 'check', 30)) {
       return response({ success: false, error: 'Çok fazla istek. Lütfen biraz sonra tekrar deneyin.' });
     }
     // Kalan kimlik-doğrulamalı uçlar da (durum/token yazan, iptal eden) bir hız
@@ -288,6 +309,9 @@ function doPost(e) {
     // isteklerini (ve uzman cevaplarını) görebilsinler diye bu liste eklendi.
     if (action === 'history') {
       return handleHistory(data);
+    }
+    if (action === 'records') {
+      return handleRecords(data);
     }
 
     // Kullanıcı bekleyen (henüz uzman yanıtlamadığı) bir isteğini geri çekip
@@ -475,6 +499,12 @@ function handleCancel(data, sheetName, findRowFn, statusCol) {
     if (!row) return response({ success: false, error: 'Kayıt bulunamadı.' });
     if (row.status !== 'BEKLİYOR') {
       return response({ success: false, error: 'Yalnızca bekleyen bir istek iptal edilebilir.' });
+    }
+    // Uzman en az bir kez yanıtladıysa satır yalnızca takip mesajı yüzünden
+    // BEKLİYOR'dadır — iptal, yanıtlanmış danışmanlığın tamamını "İptal Edildi"
+    // gösterirdi. (answer: Değerlendirme, recommendation: Araç Öneri, price: Satış)
+    if (String(row.answer || row.recommendation || row.price || '').trim()) {
+      return response({ success: false, error: 'Yanıtlanmış bir istek iptal edilemez.' });
     }
     sheet.getRange(row.rowIndex, statusCol).setValue('İPTAL EDİLDİ');
     return response({ success: true });
@@ -709,8 +739,13 @@ function handleFollowUp(data) {
   const remainingCol = isEval ? 9 : 15;
   const findFn = isEval ? findLastEvalRow_ : findRowByClientId;
 
-  const message = sanitizeCell_(String(data.message || '').trim());
-  if (!message) return response({ success: false, error: 'Mesaj boş olamaz.' });
+  const rawMessage = String(data.message || '').trim();
+  if (!rawMessage) return response({ success: false, error: 'Mesaj boş olamaz.' });
+  // İstemcideki FOLLOWUP_MAX_LENGTH ile aynı sınır — sunucu tarafında da uygulanır.
+  if (rawMessage.length > FOLLOWUP_MAX_LENGTH) {
+    return response({ success: false, error: 'Mesaj en fazla ' + FOLLOWUP_MAX_LENGTH + ' karakter olabilir.' });
+  }
+  const message = sanitizeCell_(rawMessage);
 
   const sheet = getSS_().getSheetByName(sheetName);
   const lock = LockService.getScriptLock();
@@ -732,7 +767,7 @@ function handleFollowUp(data) {
     const stamp = new Date().toLocaleString('tr-TR');
     const newText = existingText + '\n\n[Takip mesajı - ' + stamp + ']\n' + message;
 
-    sheet.getRange(row.rowIndex, descCol).setValue(newText);
+    sheet.getRange(row.rowIndex, descCol).setValue(escapeFormula_(newText));
     sheet.getRange(row.rowIndex, statusCol).setValue('BEKLİYOR');
     sheet.getRange(row.rowIndex, remainingCol).setValue(remaining - 1);
 
@@ -794,6 +829,92 @@ function handleHistory(data) {
     });
 
   return response({ success: true, items: items });
+}
+
+const RECORDS_LIMIT = 50;
+
+// Tarih hücresi ya string olarak ("8.11.2026 12:34:56", toLocaleString('tr-TR'))
+// ya da Sheets onu otomatik tarihe çevirdiyse Date olarak gelir — üç sayfanın
+// kayıtlarını tek listede sıralayabilmek için ikisini de epoch'a çevirir.
+function toEpoch_(v) {
+  if (v instanceof Date) return v.getTime();
+  const m = String(v || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) {
+    // Betik ortamı tr-TR biçimini desteklemeyip "11/8/2026, 12:34:56 PM" gibi
+    // yazdıysa sıralama tümden bozulmasın — genel ayrıştırıcıya düş.
+    const parsed = Date.parse(String(v || ''));
+    return isNaN(parsed) ? 0 : parsed;
+  }
+  return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime();
+}
+
+function displayDate_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Istanbul', 'dd.MM.yyyy HH:mm');
+  return String(v || '');
+}
+
+// Uzman HAZIR yapıp yanıtı henüz yazmadıysa istemciye boş bir "yanıtlandı"
+// göstermeyelim (handleCheck ile aynı kural); boş durum BEKLİYOR sayılır.
+function recordStatus_(status, answer) {
+  const s = String(status || '') || 'BEKLİYOR';
+  if (s === 'HAZIR' && !String(answer == null ? '' : answer).trim()) return 'BEKLİYOR';
+  return s;
+}
+
+// "Danışmanlık Kayıtlarım" ekranı — kullanıcının üç akıştaki (Kriterlere Göre
+// Bul, Alacağım Araç, Satacağım Araç) TÜM isteklerini, uzman henüz yanıtlamamış
+// (BEKLİYOR) ya da iptal edilmiş olanlar dahil, en yeniden eskiye tek listede
+// döndürür. handleHistory yalnızca yanıtlanmış kayıtları verdiği için (Mesajlar
+// ekranı) kullanıcı gönderdiği ama henüz cevaplanmamış isteğini hiçbir yerde
+// göremiyordu.
+function handleRecords(data) {
+  const ss = getSS_();
+  const items = [];
+
+  collectRowsByClientId_(ss.getSheetByName(SHEET_NAME), data.clientId, 15, RECORDS_LIMIT)
+    .forEach(function (v) {
+      items.push({
+        type: 'suggestion', requestId: String(v[0]), name: v[2] ? String(v[2]) : null,
+        createdAt: displayDate_(v[11]), createdAtMs: toEpoch_(v[11]),
+        status: recordStatus_(v[12], v[13]), answer: v[13] === '' ? null : String(v[13]),
+        remaining: v[14] === '' ? null : Number(v[14]),
+        details: {
+          brand: String(v[3] || ''), budget: String(v[4] || ''), yearMin: String(v[5] || ''),
+          yearMax: String(v[6] || ''), caseType: String(v[7] || ''), fuel: String(v[8] || ''),
+          gear: String(v[9] || ''), message: String(v[10] || ''),
+        },
+      });
+    });
+
+  collectRowsByClientId_(ss.getSheetByName(EVAL_SHEET_NAME), data.clientId, 9, RECORDS_LIMIT)
+    .forEach(function (v) {
+      items.push({
+        type: 'evaluation', requestId: String(v[0]), name: v[2] ? String(v[2]) : null,
+        createdAt: displayDate_(v[5]), createdAtMs: toEpoch_(v[5]),
+        status: recordStatus_(v[6], v[7]), answer: v[7] === '' ? null : String(v[7]),
+        remaining: v[8] === '' ? null : Number(v[8]),
+        details: { ilanNo: String(v[3] || ''), message: String(v[4] || '') },
+      });
+    });
+
+  collectRowsByClientId_(ss.getSheetByName(SELL_SHEET_NAME), data.clientId, 23, RECORDS_LIMIT)
+    .forEach(function (v) {
+      const panels = {};
+      SELL_PANEL_COLUMNS.forEach(function (key, idx) { panels[key] = String(v[8 + idx] || 'Orijinal'); });
+      items.push({
+        type: 'sell', requestId: String(v[0]), name: v[2] ? String(v[2]) : null,
+        createdAt: displayDate_(v[20]), createdAtMs: toEpoch_(v[20]),
+        status: recordStatus_(v[21], v[22]), answer: v[22] === '' ? null : String(v[22]),
+        details: {
+          brand: String(v[3] || ''), model: String(v[4] || ''), package: String(v[5] || ''),
+          year: String(v[6] || ''), km: String(v[7] || ''),
+          heavyDamage: v[19] === 'Evet', panels: panels,
+        },
+      });
+    });
+
+  items.sort(function (a, b) { return b.createdAtMs - a.createdAtMs; });
+  return response({ success: true, items: items.slice(0, RECORDS_LIMIT) });
 }
 
 // ───────────────────────────────────────────────────────────

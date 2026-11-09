@@ -14,6 +14,11 @@ interface SuggestionForm {
   extra:    string;
 }
 
+// "Kullanım amacı" açıklamasının alt/üst sınırı — SuggestionForm alanın
+// altındaki sayaçta da bunları kullanır.
+export const EXTRA_MIN_LENGTH = 100;
+export const EXTRA_MAX_LENGTH = 1000;
+
 const INITIAL_FORM: SuggestionForm = {
   name: '', budget: '', yearMin: '', yearMax: '',
   brand: [], caseType: [], fuel: [], gear: [], extra: '',
@@ -64,8 +69,8 @@ export const useSuggestionForm = () => {
     if (!form.extra.trim()) return 'Kullanım amacınızı açıklamanız zorunludur.';
     // Tek cümlelik ("aile arabası" gibi) bir açıklama uzmanın isabetli bir
     // öneri hazırlaması için yeterli olmuyordu — en az birkaç (3-4) cümlelik
-    // gerçek bir açıklama istiyoruz. ~120 karakter, kabaca 3 kısa cümleye denk.
-    if (form.extra.trim().length < 120) {
+    // gerçek bir açıklama istiyoruz. ~100 karakter, kabaca 2-3 kısa cümleye denk.
+    if (form.extra.trim().length < EXTRA_MIN_LENGTH) {
       return 'Size en uygun aracı önerebilmemiz için birkaç cümle daha yazar mısınız? 🙂';
     }
     return null;

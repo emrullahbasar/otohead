@@ -11,7 +11,7 @@ import { tokens } from '../../../config/tokens';
 
 const t = tokens;
 
-const PANEL_LABELS: Record<SellPanelKey, string> = {
+export const PANEL_LABELS: Record<SellPanelKey, string> = {
   Kaput:            'Kaput',
   SolÖnÇamurluk:    'Sol Ön Çamurluk',
   SağÖnÇamurluk:    'Sağ Ön Çamurluk',

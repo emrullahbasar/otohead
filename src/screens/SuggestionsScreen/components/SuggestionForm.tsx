@@ -5,6 +5,7 @@ import {
 import { styles } from '../styles';
 import { formatWholeNumberDisplay, parseWholeNumberInput } from '../../../utils/numberFormat';
 import { trUpper } from '../../../utils/textCase';
+import { EXTRA_MIN_LENGTH, EXTRA_MAX_LENGTH } from '../../../hooks/useSuggestionForm';
 
 interface Props {
   name:        string; setName:     (val: string) => void;
@@ -176,7 +177,7 @@ export const SuggestionForm = ({
         placeholderTextColor={styles.selectorPlaceholder.color}
         value={extra}
         onChangeText={setExtra}
-        maxLength={1000}
+        maxLength={EXTRA_MAX_LENGTH}
         onFocus={onExtraFocus}
         multiline
         numberOfLines={4}
@@ -186,6 +187,20 @@ export const SuggestionForm = ({
         editable={!loading}
         scrollEnabled
       />
+      {/* Gönderim en az EXTRA_MIN_LENGTH karakter ister (useSuggestionForm) —
+          kullanıcı bunu ancak gönderince hata olarak öğrenmesin diye eksik
+          kalan miktar canlı gösterilir; yeterince yazınca üst sınır sayacına döner. */}
+      <Text
+        style={[
+          styles.fieldHint,
+          { textAlign: 'right' },
+          extra.length >= EXTRA_MAX_LENGTH && { color: styles.errorText.color },
+        ]}
+      >
+        {extra.trim().length < EXTRA_MIN_LENGTH
+          ? `${extra.trim().length} / ${EXTRA_MIN_LENGTH}`
+          : `${extra.length.toLocaleString('tr-TR')} / ${EXTRA_MAX_LENGTH.toLocaleString('tr-TR')} karakter`}
+      </Text>
       <Text style={styles.fieldHint}>
         Size en uygun aracı önerebilmemiz için birkaç cümle yazmanızı istiyoruz.
       </Text>

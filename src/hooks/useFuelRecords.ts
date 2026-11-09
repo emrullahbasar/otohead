@@ -60,8 +60,21 @@ export const useFuelRecords = (
       return false;
     }
 
+    // "0", "," ya da "." gibi girişler eskiden kabul ediliyordu: 0 litre/fiyat
+    // tüketim analizini bozuyor, NaN ise kaydı anlaşılmaz bir hatayla düşürüyordu.
+    const pricePerLiter = parseFloat(record.pricePerLiter.replace(',', '.'));
+    const totalLiters   = parseFloat(record.totalLiters.replace(',', '.'));
+    if (!Number.isFinite(pricePerLiter) || pricePerLiter <= 0 || !Number.isFinite(totalLiters) || totalLiters <= 0) {
+      Alert.alert('Hatalı Değer', 'Litre fiyatı ve alınan yakıt sıfırdan büyük bir sayı olmalıdır.');
+      return false;
+    }
+
     const previousKm = parseFloat(record.previousKm || '0');
     const currentKmValue = parseFloat(record.currentKm);
+    if (!Number.isFinite(currentKmValue) || currentKmValue <= 0) {
+      Alert.alert('Hatalı Kilometre', 'Güncel kilometre sıfırdan büyük olmalıdır.');
+      return false;
+    }
     if (record.previousKm && currentKmValue < previousKm) {
       Alert.alert('Hatalı Kilometre', 'Güncel kilometre, önceki kilometreden küçük olamaz.');
       return false;
@@ -74,8 +87,8 @@ export const useFuelRecords = (
       const newRecord: FuelRecord = {
         id:            generateId(),
         date:          formatDateToString(recordDate),
-        pricePerLiter: parseFloat(record.pricePerLiter.replace(',', '.')),
-        totalLiters:   parseFloat(record.totalLiters.replace(',', '.')),
+        pricePerLiter,
+        totalLiters,
         previousKm,
         currentKm:     currentKmValue,
         isFull:        record.isFull,
@@ -94,9 +107,28 @@ export const useFuelRecords = (
     }
   }, [selectedCarId, loadRecordsForCar]);
 
-  const handleDeleteRecord = useCallback(async (id: string) => {
-    await deleteFuelRecord(id);
-    if (selectedCarId) await loadRecordsForCar(selectedCarId);
+  // Araç ve bakım kaydı silmedeki gibi önce onay istenir — eskiden kaydırıp
+  // "Sil"e dokunmak kaydı geri alınamaz biçimde hemen siliyordu; veritabanı
+  // hatası da yakalanmadığı için sessizce kayboluyordu.
+  const handleDeleteRecord = useCallback((id: string) => {
+    Alert.alert(
+      'Kaydı Sil',
+      'Bu yakıt kaydını silmek istediğinize emin misiniz?',
+      [
+        { text: 'İptal', style: 'cancel' },
+        {
+          text: 'Sil', style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteFuelRecord(id);
+              if (selectedCarId) await loadRecordsForCar(selectedCarId);
+            } catch (err) {
+              Alert.alert('Hata', getErrorMessage(err));
+            }
+          },
+        },
+      ],
+    );
   }, [selectedCarId, loadRecordsForCar]);
 
   const filteredHistory = filterRecords(history, filter);

@@ -43,6 +43,9 @@ export const useHomeStats = () => {
           count: counts[car.id] || 0,
         }))
       );
+    } catch {
+      // Veritabanı okunamadıysa son bilinen değerler kalsın; yakalanmayan söz
+      // reddi (unhandled rejection) olarak düşmesin.
     } finally {
       loadedOnce.current = true;
       setLoading(false);

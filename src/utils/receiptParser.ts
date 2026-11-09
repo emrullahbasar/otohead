@@ -143,7 +143,9 @@ function validDate(d: number, m: number, y: number, now: Date): string | undefin
   if (y < 2000 || y > now.getFullYear()) return undefined;
   const date = new Date(y, m - 1, d);
   if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return undefined;
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+  // Kayıt formu bugünden ileri tarihi reddediyor; yarının tarihini kabul etmek
+  // ("+2") formu doldurup kaydette "Tarih bugünden ileri olamaz" hatası veriyordu.
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   if (date >= tomorrow) return undefined; // gelecekteki tarih büyük ihtimalle yanlış okuma
   return `${pad(d)}.${pad(m)}.${y}`;
 }
