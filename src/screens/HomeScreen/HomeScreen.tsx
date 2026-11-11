@@ -70,6 +70,8 @@ export default function HomeScreen() {
       <ScreenHeader
         title="OtoHead"
         subtitle="Doğru aracı seç, sahip olduğun aracı kolayca yönet."
+        centered
+        titleIcon={require("../../../assets/head-silhouette.png")}
       />
 
       {/* ── STATS ── */}

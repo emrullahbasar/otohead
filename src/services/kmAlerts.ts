@@ -103,14 +103,16 @@ export interface MaintenanceAlert {
 export const MAINTENANCE_ALERT_THRESHOLD_KM   = 1000;
 export const MAINTENANCE_ALERT_THRESHOLD_DAYS = 30;
 
-// Tarihe göre takip edilen bakım türleri — CarDetailsView'daki isDateType ile
-// aynı liste (km yerine sonraki tarihe göre hatırlatılır).
+// Yalnız tarihe göre takip edilen türler — CarDetailsView'daki isDateType ile
+// aynı liste. Bunlarda km hedefi hiç değerlendirilmez; diğer türlerde hem
+// sonraki tarih hem sonraki km'ye bakılır.
 const DATE_BASED_TYPES = ['Muayene', 'Sigorta', 'Kasko'];
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
-// Tüm araçlar arasında en acil bakımı bulur — km bazlı (Periyodik Bakım vb.)
-// ve tarih bazlı (Muayene/Sigorta/Kasko) türleri aynı anda değerlendirir.
+// Tüm araçlar arasında en acil bakımı bulur — her kaydın sonraki tarihini
+// (30 gün eşiği) ve, tarih-only türler dışında, sonraki km'sini (1.000 km
+// eşiği) aynı anda değerlendirir.
 // İkisi farklı birimde olduğu için "kalan / eşik" oranı üzerinden kıyaslanır
 // (0'a yaklaşan/negatif olan daha acildir) — CarDetailsView'daki remainingById
 // mantığının çok-araçlı ve tarih-farkındalı hâli.
@@ -133,30 +135,34 @@ export async function findMostUrgentMaintenance(): Promise<MaintenanceAlert | nu
       if (seenTypes.has(r.type)) continue;
       seenTypes.add(r.type);
 
-      if (DATE_BASED_TYPES.includes(r.type)) {
-        if (!r.nextDate) continue;
+      // Her tür hem tarihe hem km'ye göre değerlendirilir: Muayene/Sigorta/
+      // Kasko'nun yalnız tarihi olur, Periyodik Bakım gibi türlerde ikisi de
+      // girilebilir — hangisi önce yaklaşırsa o uyarı olarak çıkar.
+      if (r.nextDate) {
         const target = parseDateString(r.nextDate);
-        if (!target) continue;
-        const remainingDays = Math.round((target.getTime() - Date.now()) / MS_PER_DAY);
-        consider(
-          {
-            carId: car.id, carName, type: r.type, kind: 'date',
-            remainingDays, key: `${car.id}:${r.type}:${r.nextDate}`,
-          },
-          remainingDays / MAINTENANCE_ALERT_THRESHOLD_DAYS,
-        );
-      } else {
-        if (!latest) continue;
+        if (target) {
+          const remainingDays = Math.round((target.getTime() - Date.now()) / MS_PER_DAY);
+          consider(
+            {
+              carId: car.id, carName, type: r.type, kind: 'date',
+              remainingDays, key: `${car.id}:${r.type}:${r.nextDate}`,
+            },
+            remainingDays / MAINTENANCE_ALERT_THRESHOLD_DAYS,
+          );
+        }
+      }
+      if (latest && !DATE_BASED_TYPES.includes(r.type)) {
         const next = parseInt(r.nextKm || '', 10);
-        if (!next) continue;
-        const remainingKm = next - latest.km;
-        consider(
-          {
-            carId: car.id, carName, type: r.type, kind: 'km',
-            remainingKm, key: `${car.id}:${r.type}:${next}`,
-          },
-          remainingKm / MAINTENANCE_ALERT_THRESHOLD_KM,
-        );
+        if (next) {
+          const remainingKm = next - latest.km;
+          consider(
+            {
+              carId: car.id, carName, type: r.type, kind: 'km',
+              remainingKm, key: `${car.id}:${r.type}:${next}`,
+            },
+            remainingKm / MAINTENANCE_ALERT_THRESHOLD_KM,
+          );
+        }
       }
     }
   }

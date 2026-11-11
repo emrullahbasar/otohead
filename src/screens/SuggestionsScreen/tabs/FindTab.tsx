@@ -170,7 +170,7 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
           setModalType={suggestion.setModalType}
           handleSearch={suggestion.handleSearch}
           onExtraFocus={() => {
-            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
           }}
         />
       </ScrollView>

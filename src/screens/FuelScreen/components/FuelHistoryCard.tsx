@@ -36,7 +36,7 @@ export default function FuelHistoryCard({ item, onDelete }: Props) {
         <View style={styles.historyBody}>
           <View>
             <Text style={styles.detailText}>
-              ⛽ {item.totalLiters} lt × {item.pricePerLiter} ₺
+              ⛽ {item.totalLiters.toLocaleString('tr-TR')} lt × {item.pricePerLiter.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
             </Text>
             <Text style={styles.subDetailText}>
               🚗 {item.currentKm.toLocaleString('tr-TR')} km
@@ -53,8 +53,8 @@ export default function FuelHistoryCard({ item, onDelete }: Props) {
 
           {/* Harcama — sağ taraf */}
           <View style={styles.kmDiffBox}>
-            <Text style={styles.kmDiffValue}>{totalCost}</Text>
-            <Text style={styles.kmDiffLabel}>₺</Text>
+            <Text style={styles.kmDiffValue}>{totalCost} ₺</Text>
+            <Text style={styles.kmDiffLabel}>toplam</Text>
           </View>
         </View>
       </View>

@@ -159,6 +159,11 @@ async function registerSecret(clientId: string): Promise<string> {
   if (!result.success || !result.secret) throw new Error(result.error || REGISTER_REFUSED);
 
   await setClientSecret(result.secret);
+  // Yeni kayıt = sunucuda bu kimliğin satırı yeni açıldı (ör. Clients sayfası
+  // temizlendi); eski bildirim adresi orada artık YOK. Gönderildi işareti
+  // silinmezse syncPushToken adresi bir daha göndermiyor, uzman yanıtladığında
+  // bildirim gidecek adres bulunamıyordu.
+  await setConfig('pushTokenSent', '');
   return result.secret;
 }
 
@@ -481,13 +486,19 @@ export async function fetchConsultingRecords(): Promise<ConsultingRecord[]> {
 // Telefonun push adresini sunucuya bildirir ki uzman cevabı hazırladığında
 // uygulama kapalıyken bildirim gönderilebilsin. Adres (bu kimlik için)
 // değişmediyse tekrar göndermez; hata sessizce yutulur (bildirim isteğe bağlıdır).
+const PUSH_RESYNC_MS = 3 * 24 * 60 * 60 * 1000;
+
 export async function syncPushToken(): Promise<void> {
   try {
     const token = await getExpoPushToken();
     if (!token) return;
 
+    // Aynı adres son 3 gün içinde gönderildiyse tekrar gönderme. Süre sınırı,
+    // sunucudaki adres herhangi bir nedenle silinirse (sayfa temizliği, Expo
+    // "DeviceNotRegistered" sonrası temizlik) kendiliğinden onarılsın diye.
     const sentKey = `${await getClientId()}|${token}`;
-    if ((await getConfig('pushTokenSent')) === sentKey) return;
+    const sentAt = Number((await getConfig('pushTokenSentAt')) || 0);
+    if ((await getConfig('pushTokenSent')) === sentKey && Date.now() - sentAt < PUSH_RESYNC_MS) return;
 
     const usedClientId = await withAuthRetry(async ({ clientId, secret }) => {
       const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
@@ -502,6 +513,7 @@ export async function syncPushToken(): Promise<void> {
       return clientId;
     });
     await setConfig('pushTokenSent', `${usedClientId}|${token}`);
+    await setConfig('pushTokenSentAt', String(Date.now()));
   } catch {
     // sessizce geç
   }

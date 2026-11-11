@@ -193,7 +193,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
           ilanNoLabel="İlan Numarası"
           messageLabel="Değerlendirme İsteğiniz"
           onMessageFocus={() => {
-            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
           }}
         />
       </ScrollView>

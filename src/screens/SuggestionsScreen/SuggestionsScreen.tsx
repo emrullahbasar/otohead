@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, Pressable, StyleSheet, Platform, KeyboardAvoidingView, AppState,
+  Keyboard, LayoutAnimation,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, useFocusEffect, RouteProp } from '@react-navigation/native';
 import { MainTabParamList } from '../../navigation/types';
 import { useSuggestion, FUEL_TYPES, GEAR_TYPES } from '../../hooks/useSuggestion';
@@ -149,11 +151,32 @@ export default function SuggestionsScreen() {
     }
   }, [targetStamp]);
 
+  // Klavye açıkken büyük başlık ve sekme çubuğu gizlenir: küçük ekranda
+  // klavye ekranın yarısını kapladığında yazı alanı başlık bloğunun altında
+  // kalıyor, kullanıcı ne yazdığını göremiyordu. Klavye kapanınca geri gelir.
+  const insets = useSafeAreaInsets();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const toggle = (open: boolean) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setKeyboardOpen(open);
+    };
+    const s1 = Keyboard.addListener(showEvt, () => toggle(true));
+    const s2 = Keyboard.addListener(hideEvt, () => toggle(false));
+    return () => { s1.remove(); s2.remove(); };
+  }, []);
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      {keyboardOpen ? (
+        <View style={{ height: insets.top, backgroundColor: t.color.bg.surface }} />
+      ) : (
+      <>
       <ScreenHeader
         title="Araç Danışmanlık"
         subtitle="Uzman ekibimizden destek alın"
@@ -187,6 +210,8 @@ export default function SuggestionsScreen() {
           </Pressable>
         ))}
       </View>
+      </>
+      )}
 
       <View style={{ flex: 1 }}>
         {activeTab === 'find'     && <FindTab suggestion={suggestion} onOpenRecords={id => openRecords('suggestion', id)} />}

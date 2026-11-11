@@ -1,4 +1,9 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Dimensions } from 'react-native';
+
+// Seçim penceresinin üst sınırı ekran yüksekliğine göre: yüzde değer, yüksekliği
+// belirsiz sarmalayıcıya göre hesaplanıp kısa içerikte kutuyu içerikten kısa
+// çiziyor, "İptal" düğmesi kutunun dışına taşıyordu.
+const MODAL_MAX_H = Dimensions.get('window').height * 0.78;
 import { tokens } from '../../config/tokens';
 
 const t = tokens;
@@ -241,7 +246,7 @@ export const styles = StyleSheet.create({
     borderTopLeftRadius: t.radius.xl,
     borderTopRightRadius: t.radius.xl,
     padding: t.spacing.lg,
-    maxHeight: '75%',
+    maxHeight: MODAL_MAX_H,
     borderTopWidth: 1,
     borderTopColor: t.color.border.default,
   },

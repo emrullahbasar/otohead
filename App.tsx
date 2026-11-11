@@ -7,7 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { initTables } from './src/services/database';
+import { initTables, getClientSecret } from './src/services/database';
+import { syncPushToken } from './src/services/suggestionApi';
 import { requestPermission } from './src/notifications';
 import MainNavigator from './src/navigation/MainNavigator';
 import { NavigationContainer } from '@react-navigation/native';
@@ -39,7 +40,14 @@ export default function App() {
   // ekran göründükten sonra istemek hem daha doğal hem daha yüksek kabul
   // oranı sağlar (App Store/Play Store da bu sırayı önerir).
   useEffect(() => {
-    if (navReady) requestPermission().catch(() => {});
+    if (!navReady) return;
+    // İzin alındıktan sonra, daha önce danışmanlık kullanmış (sunucuda kaydı
+    // olan) cihazlarda bildirim adresini tazele — hiç kullanmamış cihaz
+    // sunucuda gereksiz kayıt açmasın diye sır yoksa atlanır.
+    requestPermission()
+      .catch(() => false)
+      .then(async () => { if (await getClientSecret()) await syncPushToken(); })
+      .catch(() => {});
   }, [navReady]);
 
   // Uygulama (DB + navigasyon) hazır olduğunda splash'i hemen kapatmak yerine,

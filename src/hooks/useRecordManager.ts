@@ -12,10 +12,16 @@ import { cancelRecordReminders } from '../notifications';
 
 export const MAINTENANCE_TYPES = [
   'Periyodik Bakım', 'Sigorta', 'Kasko', 'Muayene', 'Triger Seti',
-  'Lastik Değişimi', 'Rot Balans', 'Fren Bakımı', 'Akü Değişimi', 'Diğer',
+  'Lastik Değişimi', 'Rot Balans', 'Fren Bakımı', 'Akü Değişimi',
 ];
 
-export const YEARS = Array.from({ length: 30 }, (_, i) => (new Date().getFullYear() - i).toString());
+// 1970'e kadar: eskiden yalnızca son 30 yıl listeleniyordu, klasik/eski araç
+// (ör. 1990'ların Tofaş'ı) sahipleri araçlarını hiç ekleyemiyordu.
+const OLDEST_YEAR = 1970;
+export const YEARS = Array.from(
+  { length: new Date().getFullYear() - OLDEST_YEAR + 1 },
+  (_, i) => (new Date().getFullYear() - i).toString(),
+);
 
 const getTodayDate = () => new Date().toLocaleDateString('tr-TR');
 

@@ -182,7 +182,7 @@ export const SellEstimateForm = ({
         </Text>
       </Pressable>
 
-      <Text style={styles.fieldHint}>
+      <Text style={[styles.fieldHint, { marginTop: t.spacing.md }]}>
         Lütfen telefon numarası, adres gibi ek kişisel bilgi paylaşmayın.
       </Text>
 
