@@ -10,7 +10,8 @@ import FuelFormView from './FuelFormView';
 import FuelHistoryView from './FuelHistoryView';
 import { styles } from './styles';
 import { tokens } from '../../config/tokens';
-import { ScreenHeader } from '../../components/ScreenHeader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { formatPlate } from '../../utils/plate';
 import { MainTabParamList } from '../../navigation/types';
 
 const t = tokens;
@@ -26,6 +27,9 @@ export default function FuelScreen() {
     updateField, handleReceiptScanned,
     handleCalculateAndSave, handleDeleteRecord,
   } = useFuel(route.params?.carId, route.params?.ts);
+  const insets = useSafeAreaInsets();
+  const selected = cars.find(c => c.id === selectedCarId);
+  const selectedName = selected ? selected.nickname || `${selected.brand} ${selected.model}` : '';
 
   return (
     <KeyboardAvoidingView
@@ -39,10 +43,14 @@ export default function FuelScreen() {
         // iOS numeric/decimal klavyede Bitti tuşu yok; kullanıcı klavyeyi kaydırarak kapatabilsin.
         keyboardDismissMode="on-drag"
       >
-        <ScreenHeader
-          title="Yakıt Takip"
-          subtitle="Tüketim ve maliyet analizi"
-        />
+        <View style={[carStyles.header, { paddingTop: insets.top + 14 }]}>
+          <Text style={carStyles.eyebrow} numberOfLines={1}>
+            {selected
+              ? `${selectedName}${selected.plate ? ' · ' + formatPlate(selected.plate) : ''}`
+              : 'Tüketim ve maliyet analizi'}
+          </Text>
+          <Text style={carStyles.title} accessibilityRole="header">Yakıt Takip</Text>
+        </View>
 
         {loadingCars ? (
           <View style={carStyles.loadingBox}>
@@ -54,7 +62,7 @@ export default function FuelScreen() {
               Yakıt takibi için önce Araç Yönetimi'nden araç ekleyin.
             </Text>
           </View>
-        ) : (
+        ) : cars.length > 1 ? (
           <View style={carStyles.wrapper}>
             <Text style={carStyles.label}>ARAÇ SEÇİN</Text>
             <ScrollView
@@ -82,7 +90,7 @@ export default function FuelScreen() {
               })}
             </ScrollView>
           </View>
-        )}
+        ) : null}
 
         {selectedCarId && (
           <>
@@ -90,6 +98,7 @@ export default function FuelScreen() {
               analysis={analysis}
               pendingAnalysis={pendingAnalysis}
               historyLength={history.length}
+              history={history}
             />
             <FuelFormView
               record={record}
@@ -113,6 +122,23 @@ export default function FuelScreen() {
 }
 
 const carStyles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 18,
+    paddingBottom: 14,
+  },
+  eyebrow: {
+    fontSize: 14,
+    color: '#5E6878',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  title: {
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: '800',
+    color: '#0D1520',
+    letterSpacing: -0.8,
+  },
   loadingBox: {
     alignItems: 'center',
     paddingVertical: t.spacing.lg,

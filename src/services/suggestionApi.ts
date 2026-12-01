@@ -76,6 +76,11 @@ export const SELL_PANEL_KEYS = [
 export type SellPanelKey    = typeof SELL_PANEL_KEYS[number];
 export type SellPanelStatus = 'Orijinal' | 'Değişen' | 'Boyalı';
 export type SellPanels      = Record<SellPanelKey, SellPanelStatus>;
+// Satış fiyatını belirgin biçimde etkileyen iki donanım bilgisi (otomatik +
+// cam tavanlı araç, manuel ve cam tavansız eşine göre ~200-250 bin TL fark
+// edebiliyor) — bu yüzden satış formunda zorunlu.
+export type SellGear    = 'Otomatik' | 'Manuel';
+export type SellSunroof = 'Var' | 'Yok';
 
 export interface SellEstimateRequest {
   clientId:    string;
@@ -87,6 +92,8 @@ export interface SellEstimateRequest {
   km:          string;
   panels:      SellPanels;
   heavyDamage: boolean;
+  gear:        SellGear;
+  sunroof:     SellSunroof;
 }
 
 export interface SellEstimateResult {
@@ -101,6 +108,9 @@ export interface SellEstimateResult {
   km:          string | null;
   panels:      Partial<SellPanels> | null;
   heavyDamage: boolean;
+  // Bu alanlar eklenmeden önce gönderilmiş isteklerde boş/"Belirtilmedi" gelir.
+  gear?:       string | null;
+  sunroof?:    string | null;
   createdAt:   string | null;
 }
 
@@ -462,6 +472,7 @@ export interface ConsultingRecord {
     km?:          string;
     heavyDamage?: boolean;
     panels?:      Partial<SellPanels>;
+    sunroof?:     string;
   };
 }
 

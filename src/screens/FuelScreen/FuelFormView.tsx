@@ -5,8 +5,9 @@ import { styles } from './styles';
 import FuelReceiptScanner from './FuelReceiptScanner';
 import { FuelForm } from '../../hooks/useFuelForm';
 import { formatDateToString, parseDateString } from '../../utils/dateUtils';
-import { parseWholeNumberInput } from '../../utils/numberFormat';
+import { parseWholeNumberInput, formatWholeNumberDisplay } from '../../utils/numberFormat';
 import { tokens } from '../../config/tokens';
+import { CalendarIcon, CheckIcon } from '../../components/icons';
 
 const t = tokens;
 
@@ -24,23 +25,26 @@ export default function FuelFormView({ record, updateField, onSave, onReceiptSca
 
   return (
     <View style={styles.formCard}>
-      <Text style={styles.sectionTitle}>Yeni Kayıt Ekle</Text>
+      <Text style={styles.sectionTitle}>Yeni dolum</Text>
 
       {/* ✅ YENİ — Fiş tarayıcı */}
       <FuelReceiptScanner onDataExtracted={onReceiptScanned} />
 
       <Text style={styles.label}>TARİH</Text>
       <Pressable style={styles.input} onPress={() => setShowDatePicker(true)}>
-        <Text style={{ color: record.date ? '#020202' : '#52525B' }}>
-          📅 {record.date || `Bugün (${todayLabel})`}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <CalendarIcon size={18} color="#5E6878" />
+          <Text style={{ color: record.date ? '#0D1520' : '#52525B', fontSize: 15 }}>
+            {record.date || `Bugün (${todayLabel})`}
+          </Text>
+        </View>
       </Pressable>
 
       <Text style={styles.label}>YAKIT LİTRE FİYATI (TL)</Text>
       <TextInput
         style={styles.input}
         keyboardType="decimal-pad"
-        placeholder="Örn: 42.50"
+        placeholder="Örn: 42,50"
         placeholderTextColor={t.color.text.muted}
         value={record.pricePerLiter}
         onChangeText={(v) => updateField('pricePerLiter', v)}
@@ -64,7 +68,7 @@ export default function FuelFormView({ record, updateField, onSave, onReceiptSca
           <TextInput
             style={[styles.input, styles.autoFillInput]}
             keyboardType="number-pad"
-            value={record.previousKm}
+            value={formatWholeNumberDisplay(record.previousKm)}
             placeholder="Önceki kayıttaki kilometre"
             placeholderTextColor={t.color.text.muted}
             onChangeText={(v) => updateField('previousKm', parseWholeNumberInput(v))}
@@ -78,12 +82,12 @@ export default function FuelFormView({ record, updateField, onSave, onReceiptSca
         keyboardType="number-pad"
         placeholder="Aracın şu anki KM'si"
         placeholderTextColor={t.color.text.muted}
-        value={record.currentKm}
+        value={formatWholeNumberDisplay(record.currentKm)}
         onChangeText={(v) => updateField('currentKm', parseWholeNumberInput(v))}
       />
       {!hasHistory && (
         <Text style={styles.firstRecordNote}>
-          İlk kayıtta yalnızca güncel kilometreyi girmeniz yeterli. Bu kilometre başlangıç noktası olur; tüketim sonucu bir sonraki full dolumdan sonra hesaplanır ve önceki kilometre o zaman otomatik gelir.
+          İlk kayıtta yalnızca güncel kilometreyi girmeniz yeterli. Bu kilometre başlangıç noktası olur; tüketim sonucu bir sonraki tam dolumdan sonra hesaplanır ve önceki kilometre o zaman otomatik gelir.
         </Text>
       )}
 
@@ -100,14 +104,19 @@ export default function FuelFormView({ record, updateField, onSave, onReceiptSca
         style={[styles.fullToggle, record.isFull && styles.fullToggleActive]}
         onPress={() => updateField('isFull', !record.isFull)}
       >
-        <Text style={[styles.fullToggleText, record.isFull && styles.fullToggleTextActive]}>
-          {record.isFull ? '✅ Depo Full Doldu' : '☐ Depoyu Fullediniz mi?'}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={[styles.checkBox, record.isFull && styles.checkBoxOn]}>
+            {record.isFull && <CheckIcon size={15} />}
+          </View>
+          <Text style={[styles.fullToggleText, record.isFull && styles.fullToggleTextActive]}>
+            {record.isFull ? 'Depo tam dolduruldu' : 'Depoyu tam doldurdunuz mu?'}
+          </Text>
+        </View>
       </Pressable>
 
       {!record.isFull && (
         <Text style={styles.partialNote}>
-          Parça dolum kaydedilecek. Tüketim analizi bir sonraki full dolumda hesaplanacaktır.
+          Parça dolum kaydedilecek. Tüketim analizi bir sonraki tam dolumda hesaplanacaktır.
         </Text>
       )}
 

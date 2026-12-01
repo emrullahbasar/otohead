@@ -64,6 +64,18 @@ export const styles = StyleSheet.create({
     backgroundColor: t.color.bg.base,
     color: t.color.text.primary,
   },
+  // Doğrulama hatası olan alan: kırmızı çerçeve + açık kırmızı zemin. Metin
+  // girişi ve seçici kutularında aynı görünüm (input/selector ile birlikte verilir).
+  inputError: {
+    borderColor: t.color.danger.default,
+    backgroundColor: t.color.danger.bg,
+  },
+  fieldError: {
+    ...t.typography.caption,
+    color: t.color.danger.default,
+    fontWeight: '600',
+    marginBottom: t.spacing.xs,
+  },
   multilineInput: {
     height: 110,
     textAlignVertical: 'top',

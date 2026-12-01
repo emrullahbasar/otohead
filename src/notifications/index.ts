@@ -60,7 +60,7 @@ export async function sendRecordCreatedNotification(
 ): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: '✅ İşlem Kaydedildi',
+      title: 'İşlem kaydedildi',
       body: `${carName} aracınız için "${recordType}" işlemi başarıyla kaydedildi.`,
     },
     trigger: null,
@@ -89,7 +89,7 @@ export async function scheduleDateReminder(
 
   return Notifications.scheduleNotificationAsync({
     content: {
-      title: `⚠️ ${recordType} Yaklaşıyor`,
+      title: `${recordType} yaklaşıyor`,
       body: `${carName} aracınızın ${recordType.toLowerCase()} tarihi ${reminderDays} güne kaldı! (${nextDateStr})`,
     },
     trigger: {

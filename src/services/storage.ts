@@ -10,6 +10,7 @@ interface CarRow {
   model: string;
   year: string;
   nickname: string | null;
+  plate?: string | null;
 }
 
 interface MaintenanceRecordRow {
@@ -43,6 +44,7 @@ export const loadCars = async (): Promise<Car[]> => {
         model: car.model,
         year: car.year,
         nickname: car.nickname || '',
+        plate: car.plate || '',
         records: records.map(r => ({
           id: r.id,
           type: r.type,
@@ -66,11 +68,22 @@ export const saveCar = async (car: Car): Promise<void> => {
   try {
     const db = await getDB();
     await db.runAsync(
-      'INSERT OR REPLACE INTO cars (id, brand, model, year, nickname) VALUES (?, ?, ?, ?, ?)',
-      [car.id, car.brand, car.model, car.year, car.nickname]
+      'INSERT OR REPLACE INTO cars (id, brand, model, year, nickname, plate) VALUES (?, ?, ?, ?, ?, ?)',
+      [car.id, car.brand, car.model, car.year, car.nickname, car.plate || null]
     );
   } catch {
     throw new DatabaseError('Araç kaydedilemedi.');
+  }
+};
+
+// Mevcut aracın plakasını günceller. saveCar'daki INSERT OR REPLACE satırı
+// silip yeniden eklediği için rowid (liste sırası) değişirdi; burada UPDATE.
+export const updateCarPlate = async (carId: string, plate: string): Promise<void> => {
+  try {
+    const db = await getDB();
+    await db.runAsync('UPDATE cars SET plate = ? WHERE id = ?', [plate || null, carId]);
+  } catch {
+    throw new DatabaseError('Plaka kaydedilemedi.');
   }
 };
 

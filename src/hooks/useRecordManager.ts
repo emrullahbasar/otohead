@@ -8,6 +8,7 @@ import {
 } from '../services/storage';
 import { getErrorMessage } from '../config/errors';
 import { checkKmDueForCar } from '../services/kmAlerts';
+import { maybeShowInterstitial } from '../services/ads';
 import { cancelRecordReminders } from '../notifications';
 
 export const MAINTENANCE_TYPES = [
@@ -86,6 +87,7 @@ export const useRecordManager = (
       resetForm();
       // Bu kayıttaki km, aynı araca ait diğer bakım hedeflerine yaklaştıysa bildir.
       await checkKmDueForCar(selectedCar.id, parseInt(newRecord.km, 10) || undefined);
+      maybeShowInterstitial();
     } catch (err) {
       Alert.alert('Hata', getErrorMessage(err));
     }

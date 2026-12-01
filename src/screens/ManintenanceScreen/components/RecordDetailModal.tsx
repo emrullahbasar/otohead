@@ -309,34 +309,34 @@ export const RecordDetailModal = ({
               ) : (
                 <>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailRowLabel}>📅 Tarih</Text>
+                    <Text style={styles.detailRowLabel}>Tarih</Text>
                     <Text style={styles.detailRowValue}>{detailRecord.date}</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailRowLabel}>🚗 Kilometre</Text>
+                    <Text style={styles.detailRowLabel}>Kilometre</Text>
                     <Text style={styles.detailRowValue}>{formatNumber(String(detailRecord.km))} km</Text>
                   </View>
                   {detailRecord.nextKm ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>🔔 Sonraki Bakım</Text>
+                      <Text style={styles.detailRowLabel}>Sonraki bakım</Text>
                       <Text style={styles.detailRowValue}>{formatNumber(String(detailRecord.nextKm))} km</Text>
                     </View>
                   ) : null}
                   {detailRecord.nextDate ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>📆 Sonraki Tarih</Text>
+                      <Text style={styles.detailRowLabel}>Sonraki tarih</Text>
                       <Text style={styles.detailRowValue}>{detailRecord.nextDate}</Text>
                     </View>
                   ) : null}
                   {detailRecord.price ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>💰 Ücret</Text>
+                      <Text style={styles.detailRowLabel}>Ücret</Text>
                       <Text style={styles.detailRowValue}>{formatAmount(String(detailRecord.price))} ₺</Text>
                     </View>
                   ) : null}
                   {detailRecord.note ? (
                     <View style={styles.detailNoteBox}>
-                      <Text style={styles.detailRowLabel}>📝 Not</Text>
+                      <Text style={styles.detailRowLabel}>Not</Text>
                       <Text style={styles.detailNote}>{detailRecord.note}</Text>
                     </View>
                   ) : null}

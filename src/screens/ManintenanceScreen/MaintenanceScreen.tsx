@@ -147,6 +147,7 @@ export default function MaintenanceScreen() {
           setModalType={setModalType}
           openDetail={openDetail}
           handleAddRecord={handleAddRecordWithReminder}
+          handleUpdatePlate={maintenance.handleUpdatePlate}
         />
       ) : (
         <CarListView {...maintenance} />

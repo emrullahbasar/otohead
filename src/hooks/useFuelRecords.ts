@@ -7,6 +7,8 @@ import { confirmKmJump } from '../utils/kmGuard';
 import { computeAnalysis, filterRecords, FilterType } from '../utils/fuelUtils';
 import { getErrorMessage } from '../config/errors';
 import { FuelForm } from './useFuelForm';
+import { canAddFuel, openProPaywall } from '../services/limits';
+import { maybeShowInterstitial } from '../services/ads';
 import { formatDateToString, parseDateString, isAfterToday } from '../utils/dateUtils';
 
 function generateId(): string {
@@ -45,6 +47,8 @@ export const useFuelRecords = (
     record: FuelForm,
   ): Promise<boolean> => {
     if (!selectedCarId) return false;
+    // Ücretsiz sürümde aylık yakıt kaydı sınırı (Pro/ödeme kapalıyken hep açık).
+    if (!(await canAddFuel())) { openProPaywall('fuel'); return false; }
     if (!record.pricePerLiter || !record.totalLiters || !record.currentKm) {
       Alert.alert('Eksik Bilgi', 'Litre fiyatı, alınan yakıt ve güncel kilometre zorunludur.');
       return false;
@@ -99,6 +103,8 @@ export const useFuelRecords = (
       await loadRecordsForCar(selectedCarId);
       // Girilen km bakım hedeflerine yaklaştıysa (aynı carId) bildirim gönder.
       await checkKmDueForCar(selectedCarId, currentKmValue);
+      // Ücretsiz kullanımda, kayıt bittikten sonra (uygunsa) geçiş reklamı.
+      maybeShowInterstitial();
       return true;
     } catch (err) {
       console.error('Kayıt hatası:', err);

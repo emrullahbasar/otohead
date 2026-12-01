@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { FuelRecord } from '../../types';
 import FuelHistoryCard from './components/FuelHistoryCard';
 import { styles } from './styles';
+import AdBanner from '../../components/AdBanner';
 import { tokens } from '../../config/tokens';
 
 const t = tokens;
@@ -38,7 +39,8 @@ export default function FuelHistoryView({ filteredHistory, historyLength, filter
 
   return (
     <>
-      <Text style={styles.historyTitle}>GEÇMİŞ KAYITLAR</Text>
+      <View style={{ marginHorizontal: 18 }}><AdBanner /></View>
+      <Text style={styles.historyTitle}>Dolumlar</Text>
 
       <View style={fh.row}>
         <View style={fh.filters}>

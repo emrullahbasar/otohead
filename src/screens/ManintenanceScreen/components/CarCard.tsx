@@ -4,6 +4,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { Car } from '../../../types';
 import { styles } from '../styles';
 import { tokens } from '../../../config/tokens';
+import { PlateBadge } from './PlateBadge';
 
 const t = tokens;
 
@@ -37,7 +38,8 @@ export const CarCard = ({ car, onDelete, onPress }: Props) => {
               {car.brand} {car.model}
             </Text>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+            {car.plate ? <PlateBadge plate={car.plate} /> : null}
             <View style={styles.carYear}>
               <Text style={styles.carYearText}>{car.year}</Text>
             </View>

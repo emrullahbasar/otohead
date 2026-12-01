@@ -1,21 +1,28 @@
 import 'dotenv/config';
 
+// Test (geliştirme) sürümü iPhone'da mağaza sürümünün YANINA kurulabilsin diye
+// ayrı kimlik ve adla derlenir: eas.json > development > env.APP_VARIANT.
+// Android'de google-services.json yalnızca ana paketi tanıdığı için paket adı
+// değişmez (emülatör testinde ana uygulamanın yerine geçer).
+const IS_DEV = process.env.APP_VARIANT === 'development';
+
 export default {
   expo: {
-    name: 'OtoHead',
+    name: IS_DEV ? 'OtoHead Dev' : 'OtoHead',
     slug: 'otohead',
-    scheme: 'otohead',
+    // Ayrı şema: iki uygulama aynı telefondayken linkler doğru olana gitsin.
+    scheme: IS_DEV ? 'otohead-dev' : 'otohead',
     version: '1.0.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
     ios: {
       supportsTablet: false,
-      bundleIdentifier: 'com.emrullah4.otohead',
+      bundleIdentifier: IS_DEV ? 'com.emrullah4.otohead.dev' : 'com.emrullah4.otohead',
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
-        NSCameraUsageDescription: 'Yakıt fişini taramak için kamera gereklidir.',
-        NSPhotoLibraryUsageDescription: 'Yakıt fişi fotoğrafı seçmek için galeri erişimi gereklidir.',
+        NSCameraUsageDescription: 'Yakıt fişini ve araç plakasını okumak, servis fotoğrafı çekmek için kamera kullanılır.',
+        NSPhotoLibraryUsageDescription: 'Yakıt fişi, servis fotoğrafı veya işletme logosu seçmek için galeri kullanılır.',
       },
     },
     android: {
@@ -57,6 +64,10 @@ export default {
         'expo-splash-screen',
         {
           image: './assets/splash-icon.png',
+          // Varsayılan 100 (logo çok küçük görünüyordu). 240: logonun yazısı
+          // Android 12+ açılış ikonunun 192dp'lik görünür dairesine sığan en
+          // büyük boyut. RoleSelect.tsx'teki SPLASH_W ile aynı tutulmalı.
+          imageWidth: 240,
           resizeMode: 'contain',
           backgroundColor: '#062651',
         },
@@ -64,9 +75,9 @@ export default {
       [
         'expo-image-picker',
         {
-          cameraPermission: 'Yakıt fişini taramak için kamera gereklidir.',
+          cameraPermission: 'Yakıt fişini ve araç plakasını okumak, servis fotoğrafı çekmek için kamera kullanılır.',
           microphonePermission: false,
-          photosPermission: 'Yakıt fişi fotoğrafı seçmek için galeri erişimi gereklidir.',
+          photosPermission: 'Yakıt fişi, servis fotoğrafı veya işletme logosu seçmek için galeri kullanılır.',
         },
       ],
       [

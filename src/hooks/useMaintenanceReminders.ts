@@ -15,7 +15,7 @@ const TICARI_TYPES = ['Muayene'];
 const askIsTicari = (): Promise<boolean> =>
   new Promise(resolve =>
     Alert.alert(
-      '🚗 Araç Tipi',
+      'Araç tipi',
       'Aracınız ticari araç mı?',
       [
         { text: 'Hayır (Binek)', onPress: () => resolve(false) },

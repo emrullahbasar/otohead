@@ -13,6 +13,7 @@ import {
 import { splitUserBlocks, splitExpertBlocks } from '../../../utils/messageBlocks';
 import { formatWholeNumberDisplay, formatPriceText } from '../../../utils/numberFormat';
 import { PANEL_LABELS } from './SellEstimateForm';
+import { DocumentIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -70,6 +71,9 @@ function detailRows(r: ConsultingRecord): [string, string][] {
     rows.push(['Motor / Paket', has(d.package) ? d.package : null]);
     rows.push(['Model Yılı', has(d.year) ? d.year : null]);
     rows.push(['Kilometre', has(d.km) ? `${formatWholeNumberDisplay(d.km)} km` : null]);
+    // Eski sürümden gönderilmiş isteklerde bu ikisi "Belirtilmedi" gelir; has() gizler.
+    rows.push(['Vites', has(d.gear) ? d.gear : null]);
+    rows.push(['Cam Tavan', has(d.sunroof) ? d.sunroof : null]);
     const changed = SELL_PANEL_KEYS
       .filter(k => d.panels?.[k] && d.panels[k] !== 'Orijinal')
       .map(k => `${PANEL_LABELS[k]}: ${d.panels![k]}`);
@@ -299,7 +303,7 @@ export function RecordsModal({
                       <Text style={rs.composerHint}>{remaining !== null ? `Kalan mesaj hakkı: ${remaining}` : ' '}</Text>
                       <Text style={rs.composerHint}>{draft.length}/{FOLLOWUP_MAX_LENGTH}</Text>
                     </View>
-                    {sendError !== '' && <Text style={rs.composerError}>⚠️ {sendError}</Text>}
+                    {sendError !== '' && <Text style={rs.composerError}>{sendError}</Text>}
                     {justSent && sendError === '' && (
                       <Text style={rs.composerSuccess}>Mesajınız gönderildi. Uzman yanıtlayınca bildirim alacaksınız.</Text>
                     )}
@@ -320,12 +324,12 @@ export function RecordsModal({
           >
             {error !== '' && (
               <View style={[sharedStyles.errorBox, { marginBottom: t.spacing.md, marginHorizontal: 0 }]}>
-                <Text style={sharedStyles.errorText}>⚠️ {error}</Text>
+                <Text style={sharedStyles.errorText}>{error}</Text>
               </View>
             )}
             {loaded && records.length === 0 && error === '' && (
               <View style={rs.center}>
-                <Text style={{ fontSize: 44, marginBottom: t.spacing.md }}>📋</Text>
+                <View style={{ marginBottom: t.spacing.md }}><DocumentIcon size={48} color={t.color.brand.primary} /></View>
                 <Text style={[rs.note, { textAlign: 'center' }]}>
                   Henüz bir danışmanlık isteğiniz yok. Gönderdiğiniz istekler burada listelenecek.
                 </Text>

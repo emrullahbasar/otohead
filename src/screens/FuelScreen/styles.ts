@@ -95,16 +95,20 @@ export const styles = StyleSheet.create({
   // Form Card
   formCard: {
     backgroundColor: t.color.bg.surface,
-    borderRadius: t.radius.lg,
-    padding: t.spacing.lg,
-    margin: t.spacing.base,
+    borderRadius: 24,
+    padding: 18,
+    marginHorizontal: 18,
+    marginTop: 14,
+    marginBottom: 6,
     borderWidth: 1,
-    borderColor: t.color.border.default,
+    borderColor: '#E6EAF0',
   },
   sectionTitle: {
-    ...t.typography.h3,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
     color: t.color.text.primary,
-    marginBottom: t.spacing.base,
+    marginBottom: 14,
   },
   label: {
     ...t.typography.label,
@@ -121,8 +125,10 @@ export const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: t.color.border.default,
-    borderRadius: t.radius.md,
+    borderRadius: 14,
     padding: t.spacing.md,
+    minHeight: 50,
+    justifyContent: 'center',
     fontSize: 15,
     color: t.color.text.primary,
     backgroundColor: t.color.bg.base,
@@ -143,11 +149,25 @@ export const styles = StyleSheet.create({
   fullToggle: {
     borderWidth: 1,
     borderColor: t.color.border.default,
-    borderRadius: t.radius.md,
+    borderRadius: 14,
     padding: t.spacing.md,
+    minHeight: 52,
+    justifyContent: 'center',
     marginTop: t.spacing.md,
-    alignItems: 'center',
     backgroundColor: t.color.bg.base,
+  },
+  checkBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#A3ADBB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxOn: {
+    backgroundColor: t.color.brand.primary,
+    borderColor: t.color.brand.primary,
   },
   fullToggleActive: {
     borderColor: t.color.brand.primary,
@@ -171,8 +191,10 @@ export const styles = StyleSheet.create({
   // Button
   saveButton: {
     backgroundColor: t.color.brand.primary,
-    borderRadius: t.radius.lg,
+    borderRadius: 26,
     padding: t.spacing.base,
+    minHeight: 52,
+    justifyContent: 'center',
     alignItems: 'center',
     marginTop: t.spacing.lg,
   },
@@ -189,6 +211,8 @@ export const styles = StyleSheet.create({
     marginBottom: t.spacing.md,
   },
   filterButton: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingVertical: t.spacing.xs + 2,
     paddingHorizontal: t.spacing.md,
     borderRadius: t.radius.full,
@@ -225,11 +249,13 @@ export const styles = StyleSheet.create({
 
   // History
   historyTitle: {
-    ...t.typography.overline,
-    color: t.color.text.muted,
-    marginHorizontal: t.spacing.base,
-    marginBottom: t.spacing.sm,
-    marginTop: 4,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: t.color.text.primary,
+    marginHorizontal: 18,
+    marginBottom: 12,
+    marginTop: 22,
   },
   emptyText: {
     textAlign: 'center',
@@ -239,12 +265,15 @@ export const styles = StyleSheet.create({
   },
   historyCard: {
     backgroundColor: t.color.bg.surface,
-    borderRadius: t.radius.lg,
-    padding: t.spacing.base,
-    marginBottom: t.spacing.sm,
-    marginHorizontal: t.spacing.base,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+    marginHorizontal: 18,
     borderWidth: 1,
-    borderColor: t.color.border.default,
+    borderColor: '#E6EAF0',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   historyCardFull: {
     borderLeftWidth: 3,

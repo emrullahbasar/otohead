@@ -70,7 +70,7 @@ export async function checkKmDueForCar(carId: string, knownKm?: number): Promise
       const due = remaining <= 0;
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: due ? '🔧 Bakım Zamanı Geldi' : '🔧 Bakım Yaklaşıyor',
+          title: due ? 'Bakım zamanı geldi' : 'Bakım yaklaşıyor',
           body: due
             ? `${carName} • ${r.type}: hedef km'ye (${fmtKm(r.nextKm)} km) ulaşıldı. Şu an ${fmtKm(current)} km.`
             : `${carName} • ${r.type}: şu an ${fmtKm(current)} km, hedef ${fmtKm(r.nextKm)} km. Yaklaşık ${fmtKm(remaining)} km kaldı.`,

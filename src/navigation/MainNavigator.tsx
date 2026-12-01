@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View, StyleSheet, Image, ImageSourcePropType } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from './types';
-import { tokens } from '../config/tokens';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FloatingTabBar, StatusBarShield, TabSpec } from './FloatingTabBar';
+import { HomeIcon, FuelIcon, CarIcon, ChatIcon } from '../components/icons';
 import { findMostUrgentMaintenance } from '../services/kmAlerts';
 import { findDanismanlikAlerts } from '../services/danismanlikAlerts';
 import { getConfig, setConfig } from '../services/database';
@@ -23,58 +22,20 @@ const SEEN_DANISMANLIK_KEYS = {
 import HomeScreen        from '../screens/HomeScreen/HomeScreen';
 import FuelScreen        from '../screens/FuelScreen/FuelScreen';
 import MaintenanceScreen from '../screens/ManintenanceScreen/MaintenanceScreen';
+import ProPaywallHost from '../components/ProPaywallHost';
+import { linkAccount } from '../services/subscriptions';
 import SuggestionsScreen from '../screens/SuggestionsScreen/SuggestionsScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
-const t   = tokens;
 
-const TAB_ICONS: Record<keyof MainTabParamList, ImageSourcePropType | null> = {
-  'Ana Sayfa':     require('../../assets/icons/home.png'),
-  'Yakıt':         require('../../assets/icons/fuel.png'),
-  'Araç Yönetimi': require('../../assets/icons/maintenance.png'),
-  'Araç Öneri':    require('../../assets/icons/consulting.png'),
+const TAB_SPECS: Record<keyof MainTabParamList, TabSpec> = {
+  'Ana Sayfa':     { label: 'Ana Sayfa',     Icon: HomeIcon },
+  'Yakıt':         { label: 'Yakıt Takip',   Icon: FuelIcon },
+  'Araç Yönetimi': { label: 'Araç Yönetimi', Icon: CarIcon },
+  'Araç Öneri':    { label: 'Danışmanlık',   Icon: ChatIcon },
 };
-
-const TAB_LABELS: Record<keyof MainTabParamList, string> = {
-  'Ana Sayfa':     'Ana Sayfa',
-  'Yakıt':         'Yakıt Takip',
-  'Araç Yönetimi': 'Araç Yönetimi',
-  'Araç Öneri':    'Danışmanlık',
-};
-
-function TabItem({ name, focused, showAlertDot }: { name: keyof MainTabParamList; focused: boolean; showAlertDot?: boolean }) {
-  const iconSource = TAB_ICONS[name];
-  return (
-    <View style={tab.item}>
-      <View>
-        {iconSource ? (
-          <Image
-            source={iconSource}
-            style={[tab.iconImage, { tintColor: focused ? t.color.brand.primary : t.color.text.muted }]}
-            resizeMode="contain"
-          />
-        ) : (
-          <Text style={[tab.iconEmoji, focused && tab.iconActive]}>
-          </Text>
-        )}
-        {showAlertDot && <View style={tab.alertDot} />}
-      </View>
-      {/* Sekme çubuğu sabit bir alan; sistem yazı boyutu büyütülünce (erişilebilirlik)
-          etiketler taşıp kesiliyordu ("Ana", "Yakıt", "Araç Yö"...). Native
-          sekme çubukları da genelde bundan bağımsızdır — burada da sabit tutuyoruz. */}
-      <Text
-        style={[tab.label, focused && tab.labelActive]}
-        allowFontScaling={false}
-        numberOfLines={1}
-      >
-        {TAB_LABELS[name]}
-      </Text>
-    </View>
-  );
-}
 
 function MainNavigatorInner() {
-  const insets = useSafeAreaInsets();
   // İki sekme rozeti de aynı desenle çalışır: bir "acil durum" varsa VE
   // kullanıcı onu daha önce görmediyse (bkz. SEEN_*_KEY) kırmızı nokta yanar.
   // useFocusEffect burada çalışmaz (bu bileşen bir ekran değil, navigator'ın
@@ -128,31 +89,16 @@ function MainNavigatorInner() {
 
   return (
     <Tab.Navigator
-      safeAreaInsets={{ bottom: 0 }}
       screenListeners={{ focus: refreshAll }}
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarHideOnKeyboard: true,
-        tabBarIcon: ({ focused }) => (
-          <TabItem
-            name={route.name as keyof MainTabParamList}
-            focused={focused}
-            showAlertDot={
-              (route.name === 'Araç Yönetimi' && hasMaintenanceAlert) ||
-              (route.name === 'Araç Öneri' && hasDanismanlikAlert)
-            }
-          />
-        ),
-        tabBarStyle: [
-          tab.bar,
-          {
-            height: 56 + insets.bottom,
-            paddingBottom: insets.bottom,
-          }
-        ],
-        tabBarItemStyle: tab.wrapper,
-      })}
+      screenOptions={{ headerShown: false }}
+      screenLayout={({ children }) => <StatusBarShield>{children}</StatusBarShield>}
+      tabBar={props => (
+        <FloatingTabBar
+          {...props}
+          specs={TAB_SPECS}
+          badges={{ 'Araç Yönetimi': hasMaintenanceAlert, 'Araç Öneri': hasDanismanlikAlert }}
+        />
+      )}
     >
       <Tab.Screen name="Ana Sayfa"     component={HomeScreen} />
       <Tab.Screen name="Yakıt"         component={FuelScreen} />
@@ -171,62 +117,12 @@ function MainNavigatorInner() {
 }
 
 export default function MainNavigator() {
-  return <MainNavigatorInner />;
+  // Bireysel modda abonelik kimliği anonimdir (işletme hesabına bağlı kalmasın).
+  React.useEffect(() => { linkAccount(null).catch(() => {}); }, []);
+  return (
+    <>
+      <MainNavigatorInner />
+      <ProPaywallHost />
+    </>
+  );
 }
-
-const tab = StyleSheet.create({
-  bar: {
-    backgroundColor: t.color.bg.surface,
-    borderTopWidth: 1,
-    borderTopColor: t.color.border.divider,
-    shadowColor: '#0D1520',
-    shadowOffset: { width: 0, height: -1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 4,
-  },
-  wrapper: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  item: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingTop: 25,
-    width: 80,
-  },
-  iconImage: {
-    width: 24,
-    height: 24,
-  },
-  iconEmoji: {
-    fontSize: 20,
-    color: t.color.text.muted,
-  },
-  iconActive: {
-    color: t.color.brand.primary,
-  },
-  alertDot: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: t.color.danger.default,
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: t.color.text.muted,
-    textAlign: 'center',
-    includeFontPadding: false,
-    width: 72,
-  },
-  labelActive: {
-    color: t.color.brand.primary,
-    fontWeight: '600',
-  },
-});

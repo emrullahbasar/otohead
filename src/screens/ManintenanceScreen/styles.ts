@@ -16,14 +16,12 @@ export const styles = StyleSheet.create({
 
   // Araç detay header
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     paddingBottom: t.spacing.base,
-    paddingHorizontal: t.spacing.base,
-    backgroundColor: t.color.bg.surface,
+    paddingHorizontal: 18,
+    backgroundColor: t.color.bg.base,
     gap: t.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: t.color.border.divider,
   },
   backButton: {
     ...t.typography.body,
@@ -31,7 +29,10 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
   },
   headerCarName: {
-    ...t.typography.h2,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.6,
     color: t.color.text.primary,
   },
   headerCarSub: {
@@ -43,7 +44,8 @@ export const styles = StyleSheet.create({
   // Content
   content: {
     flex: 1,
-    padding: t.spacing.base,
+    paddingHorizontal: 18,
+    paddingTop: 4,
   },
   empty: {
     ...t.typography.bodySm,
@@ -57,14 +59,15 @@ export const styles = StyleSheet.create({
   // Araç Kartı
   carCard: {
     backgroundColor: t.color.bg.surface,
-    borderRadius: t.radius.lg,
-    padding: t.spacing.base,
-    marginBottom: t.spacing.sm,
+    borderRadius: 22,
+    padding: 16,
+    minHeight: 76,
+    marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: t.color.border.default,
+    borderColor: '#E6EAF0',
   },
   carCardPressed: {
     backgroundColor: t.color.bg.muted,
@@ -102,13 +105,11 @@ export const styles = StyleSheet.create({
   // Kayıt Kartı
   recordCard: {
     backgroundColor: t.color.bg.surface,
-    borderRadius: t.radius.lg,
-    padding: t.spacing.base,
-    marginBottom: t.spacing.sm,
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: t.color.border.default,
-    borderLeftWidth: 3,
-    borderLeftColor: t.color.brand.primary,
+    borderColor: '#E6EAF0',
   },
   recordCardPressed: {
     backgroundColor: t.color.bg.muted,
@@ -124,8 +125,9 @@ export const styles = StyleSheet.create({
     color: t.color.text.muted,
   },
   recordType: {
-    ...t.typography.h3,
-    color: t.color.brand.primary,
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: t.color.text.primary,
   },
   recordDetail: {
     ...t.typography.bodySm,
@@ -160,8 +162,8 @@ export const styles = StyleSheet.create({
   // Form
   form: {
     backgroundColor: t.color.bg.surface,
-    borderRadius: t.radius.lg,
-    padding: t.spacing.base,
+    borderRadius: 24,
+    padding: 18,
     marginBottom: t.spacing.sm,
     borderWidth: 1,
     borderColor: t.color.border.default,
@@ -171,8 +173,9 @@ export const styles = StyleSheet.create({
   selector: {
     borderWidth: 1,
     borderColor: t.color.border.default,
-    borderRadius: t.radius.md,
+    borderRadius: 14,
     padding: t.spacing.md,
+    minHeight: 50,
     marginBottom: t.spacing.sm,
     backgroundColor: t.color.bg.base,
     flexDirection: 'row',
@@ -196,13 +199,92 @@ export const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: t.color.border.default,
-    borderRadius: t.radius.md,
+    borderRadius: 14,
     padding: t.spacing.md,
+    minHeight: 50,
+    justifyContent: 'center',
     marginBottom: t.spacing.sm,
     fontSize: 15,
     backgroundColor: t.color.bg.base,
     color: t.color.text.primary,
   },
+  inputError: {
+    borderColor: t.color.danger.default,
+    backgroundColor: t.color.danger.bg,
+  },
+  fieldError: {
+    ...t.typography.caption,
+    color: t.color.danger.default,
+    fontWeight: '600',
+    marginTop: -2,
+    marginBottom: t.spacing.sm,
+    marginHorizontal: 2,
+  },
+
+  // Araç listesi araması (4+ araçta görünür)
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: t.color.border.default,
+    borderRadius: t.radius.md,
+    backgroundColor: t.color.bg.surface,
+    paddingHorizontal: t.spacing.md,
+    marginBottom: t.spacing.md,
+    minHeight: 46,
+  },
+  searchIcon: {
+    fontSize: 18,
+    color: t.color.text.muted,
+    marginRight: t.spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: t.spacing.sm,
+    color: t.color.text.primary,
+  },
+  searchClear: {
+    fontSize: 15,
+    color: t.color.text.muted,
+    paddingHorizontal: 4,
+  },
+
+  // Plaka rozeti (araç kartı + detay başlığı)
+  plateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: t.color.text.primary,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  plateBadgeTr: {
+    backgroundColor: '#1D4ED8',
+    paddingHorizontal: 3,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  plateBadgeTrText: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '700',
+  },
+  plateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111827',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  plateAction: {
+    ...t.typography.caption,
+    color: t.color.brand.primary,
+    fontWeight: '600',
+  },
+
   fieldHint: {
     ...t.typography.caption,
     color: t.color.text.muted,
@@ -213,8 +295,10 @@ export const styles = StyleSheet.create({
   // Buttons
   button: {
     backgroundColor: t.color.brand.primary,
-    borderRadius: t.radius.lg,
+    borderRadius: 26,
     padding: t.spacing.base,
+    minHeight: 52,
+    justifyContent: 'center',
     alignItems: 'center',
     marginBottom: t.spacing.sm,
   },
@@ -222,9 +306,33 @@ export const styles = StyleSheet.create({
     ...t.typography.button,
     color: '#FFFFFF',
   },
-  cancelButton: {
+  pdfButton: {
     borderRadius: t.radius.lg,
     padding: t.spacing.base,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: t.color.brand.primary,
+    backgroundColor: t.color.bg.surface,
+    marginTop: t.spacing.xs,
+  },
+  pdfButtonText: {
+    ...t.typography.button,
+    color: t.color.brand.primary,
+  },
+  pdfHint: {
+    ...t.typography.caption,
+    color: t.color.text.muted,
+    textAlign: 'center',
+    marginTop: t.spacing.sm,
+    marginHorizontal: t.spacing.base,
+  },
+  cancelButton: {
+    borderRadius: 26,
+    padding: t.spacing.base,
+    minHeight: 52,
+    justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: t.color.border.default,

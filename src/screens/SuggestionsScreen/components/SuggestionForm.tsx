@@ -5,7 +5,11 @@ import {
 import { styles } from '../styles';
 import { formatWholeNumberDisplay, parseWholeNumberInput } from '../../../utils/numberFormat';
 import { trUpper } from '../../../utils/textCase';
-import { EXTRA_MIN_LENGTH, EXTRA_MAX_LENGTH } from '../../../hooks/useSuggestionForm';
+import { EXTRA_MIN_LENGTH, EXTRA_MAX_LENGTH, SuggestionField } from '../../../hooks/useSuggestionForm';
+import type { FieldAnchor } from '../../../hooks/useScrollToField';
+import type { LayoutChangeEvent } from 'react-native';
+import { FieldError } from './FieldError';
+import { tokens as t } from '../../../config/tokens';
 
 interface Props {
   name:        string; setName:     (val: string) => void;
@@ -22,6 +26,11 @@ interface Props {
   setModalType:(val: 'fuel' | 'gear' | 'caseType' | 'brand' | null) => void;
   handleSearch:() => void;
   onExtraFocus?: () => void;
+  // Hata bir alana aitse o alanın altında, değilse gönder düğmesinin üstünde.
+  error?:       string;
+  errorField?:  SuggestionField | null;
+  onFormLayout?: (e: LayoutChangeEvent) => void;
+  anchor?:      FieldAnchor;
 }
 
 // Uygulama genelinde tutarlı olsun diye kartlarla aynı biçim (tr-TR, nokta binlik).
@@ -48,14 +57,17 @@ export const SuggestionForm = ({
   touched,
   loading, setModalType, handleSearch,
   onExtraFocus,
+  error = '', errorField, onFormLayout, anchor,
 }: Props) => {
+  const bad = (field: SuggestionField) => errorField === field;
+  const fieldErr = (field: SuggestionField) => <FieldError show={bad(field)} message={error} />;
   const budgetRef  = useRef<TextInput>(null);
   const yearMinRef = useRef<TextInput>(null);
   const yearMaxRef = useRef<TextInput>(null);
   const extraRef   = useRef<TextInput>(null);
 
   return (
-    <View style={styles.form}>
+    <View style={styles.form} onLayout={onFormLayout}>
       <Text style={styles.label}>{trUpper('İsminiz (isteğe bağlı)')}</Text>
       <TextInput
         style={styles.input}
@@ -70,10 +82,11 @@ export const SuggestionForm = ({
         editable={!loading}
       />
 
+      <View onLayout={anchor?.('budget')} />
       <Text style={styles.label}>{trUpper('Bütçe (TL)')}</Text>
       <TextInput
         ref={budgetRef}
-        style={styles.input}
+        style={[styles.input, bad('budget') && styles.inputError]}
         placeholder="örn. 500.000"
         placeholderTextColor={styles.selectorPlaceholder.color}
         value={formatNumber(budget)}
@@ -84,12 +97,14 @@ export const SuggestionForm = ({
         blurOnSubmit={false}
         editable={!loading}
       />
+      {fieldErr('budget')}
 
+      <View onLayout={anchor?.('years')} />
       <Text style={styles.label}>{trUpper('Yıl Aralığı')}</Text>
       <View style={styles.row}>
         <TextInput
           ref={yearMinRef}
-          style={[styles.input, styles.halfInput]}
+          style={[styles.input, styles.halfInput, bad('years') && styles.inputError]}
           placeholder="Min (2018)"
           placeholderTextColor={styles.selectorPlaceholder.color}
           value={yearMin}
@@ -103,7 +118,7 @@ export const SuggestionForm = ({
         />
         <TextInput
           ref={yearMaxRef}
-          style={[styles.input, styles.halfInput]}
+          style={[styles.input, styles.halfInput, bad('years') && styles.inputError]}
           placeholder="Max (2024)"
           placeholderTextColor={styles.selectorPlaceholder.color}
           value={yearMax}
@@ -116,12 +131,14 @@ export const SuggestionForm = ({
           editable={!loading}
         />
       </View>
+      {fieldErr('years')}
 
+      <View onLayout={anchor?.('brand')} />
       <Text style={styles.label}>
         {trUpper(`Marka Tercihi${brand.length > 0 ? ` (${brand.length} seçildi)` : ''}`)}
       </Text>
       <Pressable
-        style={styles.selector}
+        style={[styles.selector, bad('brand') && styles.inputError]}
         onPress={() => !loading && setModalType('brand')}
       >
         <Text style={touched.brand ? styles.selectorText : styles.selectorPlaceholder} numberOfLines={1}>
@@ -129,12 +146,14 @@ export const SuggestionForm = ({
         </Text>
         <Text style={styles.selectorArrow}>›</Text>
       </Pressable>
+      {fieldErr('brand')}
 
+      <View onLayout={anchor?.('caseType')} />
       <Text style={styles.label}>
         {trUpper(`Kasa Tipi${caseType.length > 0 ? ` (${caseType.length} seçildi)` : ''}`)}
       </Text>
       <Pressable
-        style={styles.selector}
+        style={[styles.selector, bad('caseType') && styles.inputError]}
         onPress={() => !loading && setModalType('caseType')}
       >
         <Text style={touched.caseType ? styles.selectorText : styles.selectorPlaceholder} numberOfLines={1}>
@@ -142,12 +161,14 @@ export const SuggestionForm = ({
         </Text>
         <Text style={styles.selectorArrow}>›</Text>
       </Pressable>
+      {fieldErr('caseType')}
 
+      <View onLayout={anchor?.('fuel')} />
       <Text style={styles.label}>
         {trUpper(`Yakıt Tipi${fuel.length > 0 ? ` (${fuel.length} seçildi)` : ''}`)}
       </Text>
       <Pressable
-        style={styles.selector}
+        style={[styles.selector, bad('fuel') && styles.inputError]}
         onPress={() => !loading && setModalType('fuel')}
       >
         <Text style={touched.fuel ? styles.selectorText : styles.selectorPlaceholder} numberOfLines={1}>
@@ -155,12 +176,14 @@ export const SuggestionForm = ({
         </Text>
         <Text style={styles.selectorArrow}>›</Text>
       </Pressable>
+      {fieldErr('fuel')}
 
+      <View onLayout={anchor?.('gear')} />
       <Text style={styles.label}>
         {trUpper(`Vites Tipi${gear.length > 0 ? ` (${gear.length} seçildi)` : ''}`)}
       </Text>
       <Pressable
-        style={styles.selector}
+        style={[styles.selector, bad('gear') && styles.inputError]}
         onPress={() => !loading && setModalType('gear')}
       >
         <Text style={touched.gear ? styles.selectorText : styles.selectorPlaceholder} numberOfLines={1}>
@@ -168,11 +191,13 @@ export const SuggestionForm = ({
         </Text>
         <Text style={styles.selectorArrow}>›</Text>
       </Pressable>
+      {fieldErr('gear')}
 
+      <View onLayout={anchor?.('extra')} />
       <Text style={styles.label}>{trUpper('Kullanım Amacınızı Açıklayın')}</Text>
       <TextInput
         ref={extraRef}
-        style={[styles.input, styles.multilineInput]}
+        style={[styles.input, styles.multilineInput, bad('extra') && styles.inputError]}
         placeholder="örn. 4 kişilik küçük çocuklu bir aileyiz. Şehir içi ve ara sıra uzun yol kullanımı..."
         placeholderTextColor={styles.selectorPlaceholder.color}
         value={extra}
@@ -187,6 +212,7 @@ export const SuggestionForm = ({
         editable={!loading}
         scrollEnabled
       />
+      {fieldErr('extra')}
       {/* Gönderim en az EXTRA_MIN_LENGTH karakter ister (useSuggestionForm) —
           kullanıcı bunu ancak gönderince hata olarak öğrenmesin diye eksik
           kalan miktar canlı gösterilir; yeterince yazınca üst sınır sayacına döner. */}
@@ -207,6 +233,12 @@ export const SuggestionForm = ({
       <Text style={styles.fieldHint}>
         Lütfen telefon numarası, adres gibi ek kişisel bilgi paylaşmayın.
       </Text>
+
+      {error !== '' && !errorField && (
+        <View style={[styles.errorBox, { marginTop: t.spacing.md, marginHorizontal: 0 }]}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
 
       <Pressable
         style={[styles.button, loading && styles.buttonDisabled]}

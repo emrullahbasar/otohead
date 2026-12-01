@@ -33,6 +33,11 @@ export const useSimpleRequest = () => {
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusError,    setStatusError]    = useState('');
   const [error,          setError]          = useState('');
+  // Hata belirli bir alana aitse onun adı (satır içi gösterim + o alana
+  // kaydırma için); bağlantı hatası gibi genel hatalarda null.
+  const [errorField,     setErrorField]     = useState<'message' | null>(null);
+  // Aynı hata art arda oluşsa da ekranın yeniden o alana kayması için sayaç.
+  const [errorSeq,       setErrorSeq]       = useState(0);
   const [submitted,      setSubmitted]      = useState(false);
   const [result,         setResult]         = useState<SimpleResult | null>(null);
   const [cancelling,     setCancelling]     = useState(false);
@@ -116,16 +121,30 @@ export const useSimpleRequest = () => {
     await runCheck(false);
   }, [clientId, runCheck]);
 
-  const validate = (): string | null => {
-    if (!message.trim()) return 'Mesaj alanı zorunludur.';
-    if (message.trim().length < 10) return 'Lütfen daha ayrıntılı bir mesaj yazın.';
+  const validate = (): { field: 'message'; message: string } | null => {
+    if (!message.trim()) return { field: 'message', message: 'Lütfen değerlendirmesini istediğiniz aracı ve sorunuzu yazın.' };
+    if (message.trim().length < 10) return { field: 'message', message: 'Lütfen biraz daha ayrıntılı yazın (en az 10 karakter).' };
     return null;
   };
 
+  // Kullanıcı hatalı alanı düzeltmeye başlayınca uyarı kalkar.
+  const errorFieldRef = useRef(errorField);
+  errorFieldRef.current = errorField;
+  const updateMessage = useCallback((v: string) => {
+    setMessage(v);
+    if (errorFieldRef.current === 'message') { setErrorField(null); setError(''); }
+  }, []);
+
   const handleSubmit = useCallback(async () => {
     setError('');
+    setErrorField(null);
     const validationError = validate();
-    if (validationError) { setError(validationError); return; }
+    if (validationError) {
+      setError(validationError.message);
+      setErrorField(validationError.field);
+      setErrorSeq(n => n + 1);
+      return;
+    }
     if (!clientId) { setError('Sistem hazırlanıyor, lütfen bekleyin.'); return; }
 
     setLoading(true);
@@ -151,7 +170,7 @@ export const useSimpleRequest = () => {
     } finally {
       setLoading(false);
     }
-  }, [clientId, ilanNo, message, forceCheck]);
+  }, [clientId, name, ilanNo, message, forceCheck]);
 
   const reset = useCallback(() => {
     const id = resultRef.current?.requestId;
@@ -169,6 +188,8 @@ export const useSimpleRequest = () => {
     setName('');
     setIlanNo('');
     setMessage('');
+    setError('');
+    setErrorField(null);
     // clientId bağımlılığı şart — boş bağımlılıkla yedek markAsSeen hiç çalışmıyordu.
   }, [clientId]);
 
@@ -197,8 +218,8 @@ export const useSimpleRequest = () => {
     clientId,
     name, setName,
     ilanNo, setIlanNo,
-    message, setMessage,
-    loading, checkingStatus, statusError, error,
+    message, setMessage: updateMessage,
+    loading, checkingStatus, statusError, error, errorField, errorSeq,
     submitted, result,
     cancelling, cancelPending,
     handleSubmit, checkStatus, forceCheck, checkOnMount, reset,

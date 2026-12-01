@@ -8,6 +8,8 @@ import { SellEstimateForm } from '../components/SellEstimateForm';
 import { SellSelectionModal } from '../components/SellSelectionModal';
 import { useSellEstimate } from '../../../hooks/useSellEstimate';
 import { formatPriceText } from '../../../utils/numberFormat';
+import { useScrollToField } from '../../../hooks/useScrollToField';
+import { CheckCircleIcon, HourglassIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -23,16 +25,19 @@ export default function SellTab({ sell, onBack }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const hasAnswer = sell.result?.status === 'HAZIR' || sell.result?.status === 'GÖRÜLDÜ';
 
+  const { onFormLayout, anchor, scrollToField } = useScrollToField(scrollRef);
+
+  // Doğrulama hatasında ilk eksik alana kaydır (bkz. EvaluateTab).
   useEffect(() => {
-    if (sell.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [sell.error]);
+    if (sell.errorField) scrollToField(sell.errorField);
+  }, [sell.errorSeq]);
 
   let content: React.ReactNode;
 
   if (hasAnswer) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.lg }]}>
           Fiyat Tahminiz Hazır!
         </Text>
@@ -66,7 +71,7 @@ export default function SellTab({ sell, onBack }: Props) {
   } else if (sell.result?.status === 'BEKLİYOR') {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>⏳</Text>
+        <View style={{ marginBottom: t.spacing.base }}><HourglassIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İnceleniyor
         </Text>
@@ -85,7 +90,7 @@ export default function SellTab({ sell, onBack }: Props) {
         </Pressable>
         {sell.statusError !== '' && (
           <Text style={[styles.errorText, { textAlign: 'center', marginTop: t.spacing.md }]}>
-            ⚠️ {sell.statusError}
+            {sell.statusError}
           </Text>
         )}
         <Pressable
@@ -109,7 +114,7 @@ export default function SellTab({ sell, onBack }: Props) {
   } else if (sell.submitted) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İsteğiniz Alındı!
         </Text>
@@ -152,7 +157,12 @@ export default function SellTab({ sell, onBack }: Props) {
           km={sell.km} setKm={sell.setKm}
           panels={sell.panels} setPanel={sell.setPanel}
           heavyDamage={sell.heavyDamage} setHeavyDamage={sell.setHeavyDamage}
+          gear={sell.gear} setGear={sell.setGear}
+          sunroof={sell.sunroof} setSunroof={sell.setSunroof}
           loading={sell.loading} error={sell.error}
+          errorField={sell.errorField}
+          onFormLayout={onFormLayout}
+          anchor={anchor}
           onSubmit={sell.handleSubmit}
           setModalType={sell.setModalType}
         />

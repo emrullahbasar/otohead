@@ -19,6 +19,7 @@ import EvaluateChooser from './tabs/EvaluateChooser';
 import { styles } from './styles';
 import { tokens } from '../../config/tokens';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { DocumentIcon } from '../../components/icons';
 
 const t = tokens;
 type TabType = 'find' | 'evaluate';
@@ -187,7 +188,7 @@ export default function SuggestionsScreen() {
             hitSlop={8}
           >
             {hasUnread && <View style={tabStyles.unreadDot} />}
-            <Text style={tabStyles.recordsIcon}>📋</Text>
+            <DocumentIcon size={20} color={t.color.brand.primary} />
             <Text style={tabStyles.recordsLabel} numberOfLines={1}>Kayıtlarım</Text>
           </Pressable>
         }

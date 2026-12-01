@@ -6,6 +6,8 @@ import { styles } from '../styles';
 import { tokens } from '../../../config/tokens';
 import { SuggestionForm } from '../components/SuggestionForm';
 import { useSuggestion } from '../../../hooks/useSuggestion';
+import { useScrollToField } from '../../../hooks/useScrollToField';
+import { CheckCircleIcon, ChatIcon, HourglassIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -20,16 +22,20 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
 
   // Doğrulama/gönderim hatası sayfanın üstünde gösterilir; kullanıcı aşağıdaki
   // düğmeye basmış olabilir, hatayı görsün diye yukarı kaydır.
+  const { onFormLayout, anchor, scrollToField } = useScrollToField(scrollRef);
+
+  // Doğrulama hatasında ilk eksik alana kaydır (bkz. EvaluateTab); genel
+  // hatalar gönder düğmesinin hemen üstünde görünür.
   useEffect(() => {
-    if (suggestion.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [suggestion.error]);
+    if (suggestion.errorField) scrollToField(suggestion.errorField);
+  }, [suggestion.errorSeq]);
 
   let content: React.ReactNode;
 
   if (hasAnswer) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Yanıtınız Hazır!
         </Text>
@@ -51,7 +57,7 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
     // istek yeni değil, iptal edilemez — yalnızca yanıtı/mesajlaşmayı gösterir.
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>💬</Text>
+        <View style={{ marginBottom: t.spacing.base }}><ChatIcon size={48} color={t.color.brand.primary} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Mesajınız Uzmana İletildi
         </Text>
@@ -66,7 +72,7 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
   } else if (suggestion.suggestion?.status === 'BEKLİYOR') {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>⏳</Text>
+        <View style={{ marginBottom: t.spacing.base }}><HourglassIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Öneriniz Hazırlanıyor
         </Text>
@@ -85,7 +91,7 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
         </Pressable>
         {suggestion.statusError !== '' && (
           <Text style={[styles.errorText, { textAlign: 'center', marginTop: t.spacing.md }]}>
-            ⚠️ {suggestion.statusError}
+            {suggestion.statusError}
           </Text>
         )}
         <Pressable
@@ -109,7 +115,7 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
   } else if (suggestion.submitted) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İsteğiniz Alındı!
         </Text>
@@ -142,11 +148,6 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
         <Text style={[styles.headerSub, { padding: t.spacing.base, paddingBottom: 0 }]}>
           Kriterlerinize uygun araç önerisi almak için aşağıdaki formu doldurun. Uzman ekibimiz en kısa sürede size geri dönüş yapacaktır.
         </Text>
-        {suggestion.error !== '' && (
-          <View style={[styles.errorBox, { margin: t.spacing.base }]}>
-            <Text style={styles.errorText}>⚠️ {suggestion.error}</Text>
-          </View>
-        )}
         {suggestion.checkingStatus && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: t.spacing.md }}>
             <ActivityIndicator size="small" color={t.color.brand.primary} />
@@ -169,6 +170,10 @@ export default function FindTab({ suggestion, onOpenRecords }: Props) {
           loading={suggestion.loading}
           setModalType={suggestion.setModalType}
           handleSearch={suggestion.handleSearch}
+          error={suggestion.error}
+          errorField={suggestion.errorField}
+          onFormLayout={onFormLayout}
+          anchor={anchor}
           onExtraFocus={() => {
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
           }}

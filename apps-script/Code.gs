@@ -40,7 +40,7 @@ function addReplyToActiveRow() {
   let answerCol, statusCol;
   if (name === SHEET_NAME) { answerCol = 14; statusCol = 13; }
   else if (name === EVAL_SHEET_NAME) { answerCol = 8; statusCol = 7; }
-  else if (name === SELL_SHEET_NAME) { answerCol = 23; statusCol = 22; }
+  else if (name === SELL_SHEET_NAME) { answerCol = SELL_COL.price; statusCol = SELL_COL.status; }
   else {
     ui.alert('Bu menü yalnızca "Araç Öneri", "Alış Değerlendirme" veya "Satış Değerlendirme" sayfalarında çalışır.');
     return;
@@ -65,7 +65,7 @@ function addReplyToActiveRow() {
 function sheetMeta_(name) {
   if (name === SHEET_NAME)      return { key: 'suggestion', statusCol: 13, answerCol: 14, label: 'Araç Önerisi' };
   if (name === EVAL_SHEET_NAME) return { key: 'evaluation', statusCol: 7,  answerCol: 8,  label: 'Alış Değerlendirme' };
-  if (name === SELL_SHEET_NAME) return { key: 'sell',       statusCol: 22, answerCol: 23, label: 'Satış Değerlendirme' };
+  if (name === SELL_SHEET_NAME) return { key: 'sell',       statusCol: SELL_COL.status, answerCol: SELL_COL.price, label: 'Satış Değerlendirme' };
   return null;
 }
 
@@ -196,14 +196,16 @@ function requestFields_(sheet, row) {
     const v = sheet.getRange(row, 1, 1, 9).getValues()[0];
     return [['İsim', v[2]], ['İlan no', v[3]], ['Mesaj', v[4]]];
   }
-  const v = sheet.getRange(row, 1, 1, 23).getValues()[0];
+  ensureSellColumns_(sheet);
+  const v = sheet.getRange(row, 1, 1, SELL_NUM_COLS).getValues()[0];
   const damaged = [];
   SELL_PANEL_COLUMNS.forEach(function (key, idx) {
-    const s = String(v[8 + idx] || 'Orijinal');
+    const s = String(sellPanel_(v, idx) || 'Orijinal');
     if (s !== 'Orijinal') damaged.push(key + ': ' + s);
   });
   return [['İsim', v[2]], ['Araç', v[3] + ' ' + v[4] + ' ' + v[5]], ['Yıl', v[6]], ['Kilometre', v[7]],
-    ['Kaporta', damaged.length ? damaged.join(', ') : 'Tamamı orijinal'], ['Ağır hasar kaydı', v[19]]];
+    ['Vites', sellVal_(v, 'gear') || 'Belirtilmedi'], ['Cam tavan', sellVal_(v, 'sunroof') || 'Belirtilmedi'],
+    ['Kaporta', damaged.length ? damaged.join(', ') : 'Tamamı orijinal'], ['Ağır hasar kaydı', sellVal_(v, 'heavy')]];
 }
 
 // kind: 'new' (yeni istek) | 'followup' (takip mesajı). E-posta gönderilemezse
@@ -570,7 +572,7 @@ function doPost(e) {
       return handleCancel(data, EVAL_SHEET_NAME, findLastEvalRow_, 7);
     }
     if (action === 'cancelSell') {
-      return handleCancel(data, SELL_SHEET_NAME, findLastSellRow_, 22);
+      return handleCancel(data, SELL_SHEET_NAME, findLastSellRow_, SELL_COL.status);
     }
 
     return response({ success: false, error: 'Geçersiz aksiyon.' });
@@ -677,7 +679,7 @@ function handleMarkSeen(data) {
   const isEval = data.target === 'evaluation';
   const isSell = data.target === 'sell';
   const sheetName = isSell ? SELL_SHEET_NAME : isEval ? EVAL_SHEET_NAME : SHEET_NAME;
-  const statusCol = isSell ? 22 : isEval ? 7 : 13;
+  const statusCol = isSell ? SELL_COL.status : isEval ? 7 : 13;
   const sheet = getSS_().getSheetByName(sheetName);
   const row = isSell ? findLastSellRow_(sheet, data.clientId)
     : isEval ? findLastEvalRow_(sheet, data.clientId)
@@ -859,17 +861,84 @@ function handleSimpleCheck(data, sheetName) {
 // "Satış Değerlendirme" sayfası ilk fiyat tahmini isteğinde otomatik oluşturulur
 // (Clients sayfasının getClientsSheet_() ile aynı desen) — kullanıcının
 // elle, doğru sütun sırasıyla bir sayfa açması gerekmez.
+// Vites ve cam tavan sonradan eklendi (kullanıcı isteğiyle KM'nin yanına).
+// Eski sürüm uygulamalardan gelen isteklerde bu iki hücre "Belirtilmedi" olur.
+// Sütun düzeni (1'den başlar). Vites/CamTavan KM'nin hemen yanında (I/J):
+//   A RequestID  B ClientID  C İsim  D Marka  E Model  F Paket  G Yıl  H KM
+//   I Vites  J CamTavan  K–U kaporta (11 parça)  V AğırHasarlı  W Tarih
+//   X Durum  Y TahminiFiyat
+// Bu numaralar TEK yerde tutulur; tüm okuma/yazma buradan geçer.
+const SELL_COL = {
+  gear: 9, sunroof: 10, panelStart: 11, heavy: 22, created: 23, status: 24, price: 25,
+};
+const SELL_NUM_COLS = 25;
+
+// Satırdan (0'dan başlayan dizi) alan okumak için.
+function sellVal_(v, key) { return v[SELL_COL[key] - 1]; }
+function sellPanel_(v, idx) { return v[SELL_COL.panelStart - 1 + idx]; }
+
+// Eski düzenden (Vites/CamTavan hiç yok ya da tablonun sonunda X/Y'de)
+// yeni düzene BİR KEZ taşır: H'nin sağına iki sütun eklenir — başlıklar ve
+// tüm veriler kendiliğinden sağa kayar — eski X/Y'deki değerler I/J'ye
+// kopyalanır ve sondaki eski sütunlar silinir. Sonraki çağrılarda yalnızca
+// I1 hücresini okur.
+function ensureSellColumns_(sheet) {
+  if (!sheet) return sheet;
+  if (String(sheet.getRange(1, SELL_COL.gear).getValue()) === 'Vites') return sheet;
+
+  const lock = LockService.getScriptLock();
+  const ownLock = !lock.hasLock();
+  if (ownLock && !lock.tryLock(15000)) return sheet;
+  try {
+    // Kilit beklenirken başka bir istek taşımış olabilir.
+    if (String(sheet.getRange(1, SELL_COL.gear).getValue()) === 'Vites') return sheet;
+
+    // Eski uzantı: X1/Y1 = Vites/CamTavan (2026-11-19 sürümü).
+    const oldExt = sheet.getMaxColumns() >= 25 &&
+      String(sheet.getRange(1, 24).getValue()) === 'Vites';
+
+    sheet.insertColumnsAfter(8, 2);
+    sheet.getRange(1, SELL_COL.gear, 1, 2).setValues([['Vites', 'CamTavan']]);
+
+    const last = sheet.getLastRow();
+    if (oldExt) {
+      // Ekleme sonrası eski X/Y → Z/AA (26/27) oldu.
+      if (last >= 2) {
+        const vals = sheet.getRange(2, 26, last - 1, 2).getValues()
+          .map(r => [r[0] || 'Belirtilmedi', r[1] || 'Belirtilmedi']);
+        sheet.getRange(2, SELL_COL.gear, last - 1, 2).setValues(vals);
+      }
+      sheet.deleteColumns(26, 2);
+    } else if (last >= 2) {
+      const fill = [];
+      for (let i = 0; i < last - 1; i++) fill.push(['Belirtilmedi', 'Belirtilmedi']);
+      sheet.getRange(2, SELL_COL.gear, last - 1, 2).setValues(fill);
+    }
+    Logger.log('Satış Değerlendirme sütunları yeni düzene taşındı (' + (oldExt ? 'X/Y → I/J' : 'I/J eklendi') + ').');
+  } finally {
+    if (ownLock) lock.releaseLock();
+  }
+  return sheet;
+}
+
 function getSellSheet_() {
   const ss = getSS_();
   let sheet = ss.getSheetByName(SELL_SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(SELL_SHEET_NAME);
-    const headers = ['RequestID', 'ClientID', 'İsim', 'Marka', 'Model', 'Paket', 'Yıl', 'KM']
+    const headers = ['RequestID', 'ClientID', 'İsim', 'Marka', 'Model', 'Paket', 'Yıl', 'KM', 'Vites', 'CamTavan']
       .concat(SELL_PANEL_COLUMNS)
       .concat(['AğırHasarlı', 'Tarih', 'Durum', 'TahminiFiyat']);
     sheet.appendRow(headers);
+    return sheet;
   }
-  return sheet;
+  return ensureSellColumns_(sheet);
+}
+
+// Yalnızca izin verilen değerler yazılır; başka bir şey gelirse "Belirtilmedi".
+function oneOf_(value, allowed) {
+  const v = String(value || '').trim();
+  return allowed.indexOf(v) >= 0 ? v : 'Belirtilmedi';
 }
 
 function handleSellSubmit(data) {
@@ -901,6 +970,8 @@ function handleSellSubmit(data) {
       sanitizeCell_(data.package || 'Belirtilmedi'),
       sanitizeCell_(data.year),
       sanitizeCell_(data.km),
+      oneOf_(data.gear, ['Otomatik', 'Manuel']),
+      oneOf_(data.sunroof, ['Var', 'Yok']),
     ];
     SELL_PANEL_COLUMNS.forEach(function (key) {
       row.push(sanitizeCell_(panels[key] || 'Orijinal'));
@@ -918,18 +989,19 @@ function handleSellSubmit(data) {
   }
 }
 
-// Bir kullanıcının SON satış-tahmini satırını (23 sütun) döndürür.
+// Bir kullanıcının SON satış-tahmini satırını (SELL_NUM_COLS sütun) döndürür.
 function findLastSellRow_(sheet, clientId) {
   if (!sheet) return null;
+  ensureSellColumns_(sheet);
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return null;
 
   const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
   for (let i = ids.length - 1; i >= 0; i--) {
     if (String(ids[i][0]) === String(clientId)) {
-      const v = sheet.getRange(i + 2, 1, 1, 23).getValues()[0];
+      const v = sheet.getRange(i + 2, 1, 1, SELL_NUM_COLS).getValues()[0];
       const panels = {};
-      SELL_PANEL_COLUMNS.forEach(function (key, idx) { panels[key] = v[8 + idx]; });
+      SELL_PANEL_COLUMNS.forEach(function (key, idx) { panels[key] = sellPanel_(v, idx); });
       return {
         rowIndex:    i + 2,
         requestId:   v[0],
@@ -940,10 +1012,12 @@ function findLastSellRow_(sheet, clientId) {
         year:        v[6],
         km:          v[7],
         panels:      panels,
-        heavyDamage: v[19],
-        createdAt:   v[20],
-        status:      v[21],
-        price:       v[22],
+        heavyDamage: sellVal_(v, 'heavy'),
+        createdAt:   sellVal_(v, 'created'),
+        status:      sellVal_(v, 'status'),
+        price:       sellVal_(v, 'price'),
+        gear:        sellVal_(v, 'gear'),
+        sunroof:     sellVal_(v, 'sunroof'),
       };
     }
   }
@@ -970,6 +1044,8 @@ function handleSellCheck(data) {
     km:          row.km || null,
     panels:      row.panels,
     heavyDamage: row.heavyDamage === 'Evet',
+    gear:        row.gear || null,
+    sunroof:     row.sunroof || null,
     createdAt:   row.createdAt || null,
   });
 }
@@ -1149,18 +1225,20 @@ function handleRecords(data) {
       });
     });
 
-  collectRowsByClientId_(ss.getSheetByName(SELL_SHEET_NAME), data.clientId, 23, RECORDS_LIMIT)
+  collectRowsByClientId_(ensureSellColumns_(ss.getSheetByName(SELL_SHEET_NAME)), data.clientId, SELL_NUM_COLS, RECORDS_LIMIT)
     .forEach(function (v) {
       const panels = {};
-      SELL_PANEL_COLUMNS.forEach(function (key, idx) { panels[key] = String(v[8 + idx] || 'Orijinal'); });
+      SELL_PANEL_COLUMNS.forEach(function (key, idx) { panels[key] = String(sellPanel_(v, idx) || 'Orijinal'); });
+      const created = sellVal_(v, 'created'), price = sellVal_(v, 'price');
       items.push({
         type: 'sell', requestId: String(v[0]), name: v[2] ? String(v[2]) : null,
-        createdAt: displayDate_(v[20]), createdAtMs: toEpoch_(v[20]),
-        status: recordStatus_(v[21], v[22]), answer: v[22] === '' ? null : String(v[22]),
+        createdAt: displayDate_(created), createdAtMs: toEpoch_(created),
+        status: recordStatus_(sellVal_(v, 'status'), price), answer: price === '' ? null : String(price),
         details: {
           brand: String(v[3] || ''), model: String(v[4] || ''), package: String(v[5] || ''),
           year: String(v[6] || ''), km: String(v[7] || ''),
-          heavyDamage: v[19] === 'Evet', panels: panels,
+          heavyDamage: sellVal_(v, 'heavy') === 'Evet', panels: panels,
+          gear: String(sellVal_(v, 'gear') || ''), sunroof: String(sellVal_(v, 'sunroof') || ''),
         },
       });
     });
@@ -1256,7 +1334,7 @@ function onSheetEdit(e) {
       title = '🔎 Değerlendirmeniz Hazır!';
       body = 'Uzmanımız yanıtınızı hazırladı. Görmek için uygulamayı açın.';
     } else if (name === SELL_SHEET_NAME) {
-      statusCol = 22; answerCol = 23; type = 'sell';
+      statusCol = SELL_COL.status; answerCol = SELL_COL.price; type = 'sell';
       title = '💰 Satış Fiyat Tahminiz Hazır!';
       body = 'Uzmanımız yanıtınızı hazırladı. Görmek için uygulamayı açın.';
     } else {

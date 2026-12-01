@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, Alert } from 'react-native';
 import { styles } from '../styles';
 import { tokens } from '../../../config/tokens';
+import { LockIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -12,7 +13,7 @@ const t = tokens;
 export function PremiumGate() {
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-      <Text style={{ fontSize: 56, marginBottom: t.spacing.md }}>🔒</Text>
+      <View style={{ marginBottom: t.spacing.md }}><LockIcon size={60} /></View>
       <Text style={[styles.header, { textAlign: 'center' }]}>Bu özellik Premium'da</Text>
       <Text style={[styles.headerSub, { textAlign: 'center', marginTop: t.spacing.sm, lineHeight: 22 }]}>
         Araç Değerlendirme, uzman ekibimizin ilanı tek tek incelediği premium bir hizmettir.

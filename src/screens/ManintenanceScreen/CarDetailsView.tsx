@@ -8,6 +8,8 @@ import {
   TextInput,
   Platform,
   KeyboardAvoidingView,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
@@ -24,6 +26,9 @@ import {
   parseDateString,
   formatDateToString,
 } from "./components/RecordDetailModal";
+import { PlateBadge } from "./components/PlateBadge";
+import { PlateEditModal } from "./components/PlateEditModal";
+import { shareHistoryPdf, PdfUnavailableError } from "../../services/historyPdf";
 
 interface Props {
   selectedCar:       Car;
@@ -41,6 +46,7 @@ interface Props {
   handleAddRecord:   () => void;
   handleDeleteRecord:(id: string) => void;
   openDetail:        (record: MaintenanceRecord) => void;
+  handleUpdatePlate: (car: Car, plate: string) => Promise<string | null>;
 }
 
 export const CarDetailsView = ({
@@ -55,10 +61,29 @@ export const CarDetailsView = ({
   recordPrice, setRecordPrice,
   setModalType,
   handleAddRecord, handleDeleteRecord, openDetail,
+  handleUpdatePlate,
 }: Props) => {
   const insets = useSafeAreaInsets();
   const [showDatePicker,     setShowDatePicker]     = useState(false);
   const [showNextDatePicker, setShowNextDatePicker] = useState(false);
+  const [showPlateModal,     setShowPlateModal]     = useState(false);
+  const [pdfBusy,            setPdfBusy]            = useState(false);
+
+  const handleSharePdf = async () => {
+    if (pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      await shareHistoryPdf(selectedCar);
+    } catch (e) {
+      if (e instanceof PdfUnavailableError) {
+        Alert.alert("Güncelleme gerekiyor", "PDF ile paylaşım uygulamanın yeni sürümüyle gelir. Lütfen OtoHead'i güncelleyin.");
+      } else {
+        Alert.alert("PDF oluşturulamadı", "Bakım geçmişi hazırlanırken bir sorun oluştu. Lütfen tekrar deneyin.");
+      }
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   // Aynı carId'ye ait yakıt + bakım kayıtlarındaki en yüksek km
   // Yakıt sekmesinden dönünce de güncellensin diye sekme odağına her girişte yenilenir.
@@ -104,16 +129,33 @@ export const CarDetailsView = ({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={[styles.headerRow, { paddingTop: insets.top + 12 }]}>
-          <Pressable onPress={() => setSelectedCar(null)} hitSlop={12}>
-            <Text style={styles.backButton}>← Geri</Text>
+          <Pressable onPress={() => setSelectedCar(null)} hitSlop={12} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+            <Text style={styles.backButton}>← Araçlarım</Text>
           </Pressable>
-          <View style={{ flex: 1 }}>
+          <View>
             <Text style={styles.headerCarName}>
               {selectedCar.nickname || `${selectedCar.brand} ${selectedCar.model}`}
             </Text>
             <Text style={styles.headerCarSub}>
-              {selectedCar.brand} {selectedCar.model} • {selectedCar.year}
+              {/* Takma ad yoksa başlık zaten marka-model; tekrar etmesin. */}
+              {selectedCar.nickname ? `${selectedCar.brand} ${selectedCar.model} • ${selectedCar.year}` : `${selectedCar.year} model`}
             </Text>
+            <Pressable
+              onPress={() => setShowPlateModal(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={selectedCar.plate ? 'Plakayı düzenle' : 'Plaka ekle'}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, alignSelf: 'flex-start' }}
+            >
+              {selectedCar.plate ? (
+                <>
+                  <PlateBadge plate={selectedCar.plate} />
+                  <Text style={styles.plateAction}>Düzenle</Text>
+                </>
+              ) : (
+                <Text style={styles.plateAction}>+ Plaka ekle</Text>
+              )}
+            </Pressable>
             {latestKm && (
               <Text style={styles.headerCarSub}>
                 Son bilinen km: {latestKm.km.toLocaleString('tr-TR')} km · {latestKm.source} kaydı ({latestKm.date})
@@ -124,7 +166,9 @@ export const CarDetailsView = ({
 
         <ScrollView
           style={styles.content}
-          contentContainerStyle={{ paddingBottom: 40 }}
+          // Form açıkken ekstra alt pay: klavye açılınca son alanlar (Ücret,
+          // Kaydet) klavyenin üstüne kaydırılabilsin.
+          contentContainerStyle={{ paddingBottom: showRecordForm ? 160 : 40 }}
           keyboardShouldPersistTaps="handled"
           // iOS numeric/decimal klavyede Bitti tuşu yok; kullanıcı klavyeyi kaydırarak kapatabilsin.
           keyboardDismissMode="on-drag"
@@ -158,7 +202,7 @@ export const CarDetailsView = ({
 
               <Pressable style={styles.input} onPress={() => setShowDatePicker(true)}>
                 <Text style={{ color: recordDate ? "#020202" : "#616C7B" }}>
-                  {recordDate || "📅 İşlem Tarihi Seçin"}
+                  {recordDate || "İşlem tarihi seçin"}
                 </Text>
               </Pressable>
 
@@ -206,7 +250,7 @@ export const CarDetailsView = ({
               {isDateType && (
                 <Pressable style={styles.input} onPress={() => setShowNextDatePicker(true)}>
                   <Text style={{ color: recordNextDate ? "#020202" : "#616C7B" }}>
-                    {recordNextDate || `📆 Sonraki ${recordType} Tarihi (otomatik hesaplanır)`}
+                    {recordNextDate || `Sonraki ${recordType} tarihi (otomatik hesaplanır)`}
                   </Text>
                 </Pressable>
               )}
@@ -248,6 +292,23 @@ export const CarDetailsView = ({
               <Text style={styles.buttonText}>+ İşlem Ekle</Text>
             </Pressable>
           )}
+
+          {!showRecordForm && selectedCar.records.length > 0 && (
+            <>
+              <Pressable
+                style={({ pressed }) => [styles.pdfButton, pressed && { opacity: 0.7 }]}
+                onPress={handleSharePdf}
+                disabled={pdfBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Bakım geçmişini PDF olarak paylaş"
+              >
+                {pdfBusy
+                  ? <ActivityIndicator color="#0F2D52" />
+                  : <Text style={styles.pdfButtonText}>Bakım Geçmişini PDF Olarak Paylaş</Text>}
+              </Pressable>
+              <Text style={styles.pdfHint}>Aracını satarken tüm bakım kayıtlarını OtoHead logolu tek bir belgeyle alıcıya gönderebilirsin.</Text>
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -277,6 +338,13 @@ export const CarDetailsView = ({
         pickerContainerStyleIOS={{ backgroundColor: "#FFFFFF" }}
         textColor="#0D1520"
         isDarkModeEnabled={false}
+      />
+
+      <PlateEditModal
+        visible={showPlateModal}
+        currentPlate={selectedCar.plate}
+        onClose={() => setShowPlateModal(false)}
+        onSave={plate => handleUpdatePlate(selectedCar, plate)}
       />
     </View>
   );

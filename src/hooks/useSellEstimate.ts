@@ -12,8 +12,14 @@ import {
   SellPanels,
   SellPanelKey,
   SellPanelStatus,
+  SellGear,
+  SellSunroof,
   SELL_PANEL_KEYS,
 } from '../services/suggestionApi';
+
+// Doğrulama hatasının ait olduğu alan — form bu alanı kırmızıyla işaretler ve
+// ekran o alana kayar (bkz. useScrollToField).
+export type SellField = 'brand' | 'model' | 'pkg' | 'year' | 'km' | 'gear' | 'sunroof';
 
 const CACHE_KEY = 'lastSellEstimate';
 const DISMISSED_KEY = 'dismissedSellEstimate';
@@ -45,6 +51,8 @@ export const useSellEstimate = () => {
   const [km,             setKm]             = useState('');
   const [panels,         setPanels]         = useState<SellPanels>(DEFAULT_PANELS);
   const [heavyDamage,    setHeavyDamage]    = useState(false);
+  const [gear,           setGear]           = useState<SellGear | ''>('');
+  const [sunroof,        setSunroof]        = useState<SellSunroof | ''>('');
   const [brands,         setBrands]         = useState<string[]>([]);
   const [models,         setModels]         = useState<string[]>([]);
   const [loadingModels,  setLoadingModels]  = useState(false);
@@ -53,6 +61,10 @@ export const useSellEstimate = () => {
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusError,    setStatusError]    = useState('');
   const [error,          setError]          = useState('');
+  const [errorField,     setErrorField]     = useState<SellField | null>(null);
+  const [errorSeq,       setErrorSeq]       = useState(0);
+  const errorFieldRef = useRef<SellField | null>(null);
+  errorFieldRef.current = errorField;
   const [submitted,      setSubmitted]      = useState(false);
   const [result,         setResult]         = useState<SellEstimateResult | null>(null);
   const [cancelling,     setCancelling]     = useState(false);
@@ -145,23 +157,37 @@ export const useSellEstimate = () => {
     setPanels(prev => ({ ...prev, [key]: status }));
   }, []);
 
-  const validate = (): string | null => {
-    if (!brand.trim())  return 'Marka zorunludur.';
-    if (!model.trim())  return 'Model zorunludur.';
-    if (!pkg.trim())    return 'Motor seçeneği ve araç paketi zorunludur.';
-    if (!year.trim())   return 'Model yılı zorunludur.';
-    if (!km.trim())     return 'Kilometre zorunludur.';
-    // Alan yalnızca rakam kabul eder (en fazla 9 hane); 2 milyon km üstü
-    // neredeyse kesin bir yazım hatasıdır (fazladan basılmış bir sıfır gibi).
+  // Sıra formdaki alan sırasıyla aynı: kullanıcı ilk eksik alana götürülür.
+  const validate = (): { field: SellField; message: string } | null => {
+    if (!brand.trim())  return { field: 'brand', message: 'Lütfen aracınızın markasını seçin.' };
+    if (!model.trim())  return { field: 'model', message: 'Lütfen aracınızın modelini seçin.' };
+    if (!pkg.trim())    return { field: 'pkg',   message: 'Lütfen motor seçeneğini ve paketi yazın (örn. 1.6 TDI Elegance).' };
+    if (!year.trim())   return { field: 'year',  message: 'Lütfen model yılını seçin.' };
+    if (!km.trim())     return { field: 'km',    message: 'Lütfen aracın kilometresini yazın.' };
+    // 2 milyon km üstü neredeyse kesin bir yazım hatasıdır (fazladan sıfır gibi).
     const kmValue = parseInt(km, 10);
-    if (!Number.isFinite(kmValue) || kmValue > 2_000_000) return 'Geçerli bir kilometre giriniz.';
+    if (!Number.isFinite(kmValue) || kmValue > 2_000_000) return { field: 'km', message: 'Geçerli bir kilometre giriniz.' };
+    if (!gear)          return { field: 'gear',    message: 'Lütfen vites tipini seçin.' };
+    if (!sunroof)       return { field: 'sunroof', message: 'Lütfen aracınızda cam tavan olup olmadığını seçin.' };
     return null;
   };
 
+  // Kullanıcı hatalı alanı düzeltmeye başlayınca uyarı kalkar.
+  const clearErrorFor = useCallback((field: SellField) => {
+    if (errorFieldRef.current === field) { setErrorField(null); setError(''); }
+  }, []);
+
+
   const handleSubmit = useCallback(async () => {
     setError('');
+    setErrorField(null);
     const validationError = validate();
-    if (validationError) { setError(validationError); return; }
+    if (validationError) {
+      setError(validationError.message);
+      setErrorField(validationError.field);
+      setErrorSeq(n => n + 1);
+      return;
+    }
     if (!clientId) { setError('Sistem hazırlanıyor, lütfen bekleyin.'); return; }
 
     setLoading(true);
@@ -170,6 +196,7 @@ export const useSellEstimate = () => {
         clientId, name: name.trim() || 'Belirtilmedi',
         brand: brand.trim(), model: model.trim(), package: pkg.trim(),
         year: year.trim(), km: km.trim(), panels, heavyDamage,
+        gear: gear as SellGear, sunroof: sunroof as SellSunroof,
       };
       await submitSellEstimate(payload);
       setSubmitted(true);
@@ -179,6 +206,7 @@ export const useSellEstimate = () => {
       setName(''); setBrand(''); setModel(''); setPkg(''); setYear(''); setKm('');
       setPanels(DEFAULT_PANELS);
       setHeavyDamage(false);
+      setGear(''); setSunroof('');
       forceCheck();
     } catch (err: any) {
       knownNoneRef.current = false;
@@ -188,7 +216,7 @@ export const useSellEstimate = () => {
     } finally {
       setLoading(false);
     }
-  }, [clientId, name, brand, model, pkg, year, km, panels, heavyDamage, forceCheck]);
+  }, [clientId, name, brand, model, pkg, year, km, panels, heavyDamage, gear, sunroof, forceCheck]);
 
   const reset = useCallback(() => {
     const id = resultRef.current?.requestId;
@@ -205,6 +233,8 @@ export const useSellEstimate = () => {
     setName(''); setBrand(''); setModel(''); setPkg(''); setYear(''); setKm('');
     setPanels(DEFAULT_PANELS);
     setHeavyDamage(false);
+    setGear(''); setSunroof('');
+    setError(''); setErrorField(null);
   }, [clientId]);
 
   const cancelPending = useCallback(async () => {
@@ -229,16 +259,18 @@ export const useSellEstimate = () => {
   return {
     clientId,
     name, setName,
-    brand, setBrand,
-    model, setModel,
-    pkg, setPkg,
-    year, setYear,
-    km, setKm,
+    brand, setBrand: (v: string) => { setBrand(v); clearErrorFor('brand'); },
+    model, setModel: (v: string) => { setModel(v); clearErrorFor('model'); },
+    pkg,   setPkg:   (v: string) => { setPkg(v);   clearErrorFor('pkg'); },
+    year,  setYear:  (v: string) => { setYear(v);  clearErrorFor('year'); },
+    km,    setKm:    (v: string) => { setKm(v);    clearErrorFor('km'); },
+    gear,    setGear:    (v: SellGear)    => { setGear(v);    clearErrorFor('gear'); },
+    sunroof, setSunroof: (v: SellSunroof) => { setSunroof(v); clearErrorFor('sunroof'); },
     panels, setPanel,
     heavyDamage, setHeavyDamage,
     brands, models, loadingModels, loadModels,
     modalType, setModalType,
-    loading, checkingStatus, statusError, error,
+    loading, checkingStatus, statusError, error, errorField, errorSeq,
     submitted, result,
     cancelling, cancelPending,
     handleSubmit, checkStatus, forceCheck, checkOnMount, reset,

@@ -8,6 +8,8 @@ import { SimpleRequestForm } from '../components/SimpleRequestForm';
 import { PremiumGate } from '../components/PremiumGate';
 import { useSimpleRequest } from '../../../hooks/useSimpleRequest';
 import { useConsultingEntitlement } from '../../../hooks/useConsultingEntitlement';
+import { useScrollToField } from '../../../hooks/useScrollToField';
+import { CheckCircleIcon, ChatIcon, HourglassIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -27,9 +29,15 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
   const entitled = useConsultingEntitlement();
   const hasAnswer = evaluation.result?.status === 'HAZIR' || evaluation.result?.status === 'GÖRÜLDÜ';
 
+  const { onFormLayout, anchor, scrollToField } = useScrollToField(scrollRef);
+
+  // Doğrulama hatasında ekran hatalı alana kayar (eskiden hep en üste, isim
+  // alanına kayıyordu — isteğe bağlı isim zorunluymuş gibi görünüyordu).
+  // Genel hatalar (bağlantı vb.) gönder düğmesinin hemen üstünde, kullanıcının
+  // zaten baktığı yerde çıktığı için kaydırma gerekmez.
   useEffect(() => {
-    if (evaluation.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [evaluation.error]);
+    if (evaluation.errorField) scrollToField(evaluation.errorField);
+  }, [evaluation.errorSeq]);
 
   // Hak bilgisi yüklenene kadar (ilk açılış, çok kısa) boş ekran yerine bir
   // spinner göster — "önce kilitli, sonra açık" gibi bir yanıp sönme olmasın.
@@ -50,7 +58,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
   if (hasAnswer) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Yanıtınız Hazır!
         </Text>
@@ -77,7 +85,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
     // istek yeni değil, iptal edilemez — yalnızca yanıtı/mesajlaşmayı gösterir.
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>💬</Text>
+        <View style={{ marginBottom: t.spacing.base }}><ChatIcon size={48} color={t.color.brand.primary} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Mesajınız Uzmana İletildi
         </Text>
@@ -97,7 +105,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
   } else if (evaluation.result?.status === 'BEKLİYOR') {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>⏳</Text>
+        <View style={{ marginBottom: t.spacing.base }}><HourglassIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İnceleniyor
         </Text>
@@ -116,7 +124,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
         </Pressable>
         {evaluation.statusError !== '' && (
           <Text style={[styles.errorText, { textAlign: 'center', marginTop: t.spacing.md }]}>
-            ⚠️ {evaluation.statusError}
+            {evaluation.statusError}
           </Text>
         )}
         <Pressable
@@ -140,7 +148,7 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
   } else if (evaluation.submitted) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İsteğiniz Alındı!
         </Text>
@@ -187,9 +195,12 @@ export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props
           setMessage={evaluation.setMessage}
           loading={evaluation.loading}
           error={evaluation.error}
+          errorField={evaluation.errorField}
+          onFormLayout={onFormLayout}
+          anchor={anchor}
           onSubmit={evaluation.handleSubmit}
-          placeholder="Bu aracı almayı düşünüyorum, Fiyatı ve durumu hakkında uzman görüşü alabilir miyim?"
-          buttonText="🔎 Değerlendirme İste"
+          placeholder="Bu aracı almayı düşünüyorum, fiyatı ve durumu hakkında uzman görüşü alabilir miyim?"
+          buttonText="Değerlendirme İste"
           ilanNoLabel="İlan Numarası"
           messageLabel="Değerlendirme İsteğiniz"
           onMessageFocus={() => {
