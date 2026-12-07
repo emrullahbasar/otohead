@@ -23,14 +23,6 @@ export function ScreenHeader({ title, subtitle, right, centered, titleIcon }: Pr
     <View style={[s.header, { paddingTop: insets.top + 14 }]}>
       <View style={s.row}>
         <View style={[{ flex: 1 }, centered && s.centered]}>
-          <Text
-            style={[s.subtitle, centered && { textAlign: 'center' }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {subtitle}
-          </Text>
           {titleIcon ? (
             <View style={s.titleRow}>
               <Text style={s.title} accessibilityRole="header">{title}</Text>
@@ -41,6 +33,14 @@ export function ScreenHeader({ title, subtitle, right, centered, titleIcon }: Pr
               {title}
             </Text>
           )}
+          <Text
+            style={[s.subtitle, centered && { textAlign: 'center' }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {subtitle}
+          </Text>
         </View>
         {right}
       </View>
@@ -84,6 +84,6 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     color: '#5E6878',
-    marginBottom: 2,
+    marginTop: 2,
   },
 });

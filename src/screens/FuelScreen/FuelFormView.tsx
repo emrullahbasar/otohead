@@ -87,7 +87,7 @@ export default function FuelFormView({ record, updateField, onSave, onReceiptSca
       />
       {!hasHistory && (
         <Text style={styles.firstRecordNote}>
-          İlk kayıtta yalnızca güncel kilometreyi girmeniz yeterli. Bu kilometre başlangıç noktası olur; tüketim sonucu bir sonraki tam dolumdan sonra hesaplanır ve önceki kilometre o zaman otomatik gelir.
+          İlk kayıtta önceki kilometre gerekmez; girdiğiniz güncel kilometre başlangıç noktası olur; tüketim sonucu bir sonraki tam dolumdan sonra hesaplanır ve önceki kilometre o zaman otomatik gelir.
         </Text>
       )}
 

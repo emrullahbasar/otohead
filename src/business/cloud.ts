@@ -17,6 +17,7 @@ import {
   initializeAuth, getAuth, Auth, User,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut,
   sendPasswordResetEmail, onAuthStateChanged, sendEmailVerification, reload,
+  EmailAuthProvider, reauthenticateWithCredential, deleteUser,
 } from 'firebase/auth';
 import {
   initializeFirestore, Firestore, doc, setDoc, getDoc, getDocs, deleteDoc, collection, serverTimestamp,
@@ -143,6 +144,31 @@ export async function signIn(email: string, password: string) {
 export async function signOut() { init(); await fbSignOut(auth); }
 
 export async function resetPassword(email: string) { init(); await sendPasswordResetEmail(auth, email.trim()); }
+
+// Hesabı ve buluttaki tüm işletme verisini kalıcı olarak siler (App Store
+// 5.1.1(v) ve KVKK silme hakkı). Sıra önemli: önce yeniden kimlik doğrulama
+// (Firebase silme için yakın tarihli giriş ister), sonra veriler, en son hesap.
+// Bir adım ağ hatasıyla yarıda kalırsa hesap silinmez; kullanıcı tekrar dener.
+export async function deleteAccount(password: string): Promise<void> {
+  init();
+  const u = auth.currentUser;
+  if (!u || !u.email) throw new Error('not-signed-in');
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
+  const uid = u.uid;
+  const jobs = await getDocs(collection(db, 'businesses', uid, 'jobs'));
+  for (const j of jobs.docs) {
+    const token = j.data().reportToken as string | undefined;
+    // Gönderilmemiş işin raporu yoktur; olmayan belgeyi silmek kurallarca reddedilir.
+    if (token) await deleteDoc(doc(db, 'reports', token)).catch(() => {});
+    await pruneFolder(`businesses/${uid}/jobs/${j.id}`, new Set()).catch(() => {});
+    await deleteDoc(j.ref);
+  }
+  const vehicles = await getDocs(collection(db, 'businesses', uid, 'vehicles'));
+  for (const v of vehicles.docs) await deleteDoc(v.ref);
+  await deleteObject(ref(storage, `businesses/${uid}/logo.jpg`)).catch(() => {});
+  await deleteDoc(bizRef(uid));
+  await deleteUser(u);
+}
 
 // ── Belge yazma/silme (giden kutusundan çağrılır) ─────────────────────────
 export type CloudOp =

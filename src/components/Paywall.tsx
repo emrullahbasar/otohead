@@ -16,16 +16,17 @@ const CREAM = '#F4F1E8';
 const INK = '#0D1520';
 const MUTED = '#5E6878';
 
-const COPY: Record<EntitlementId, { eyebrow: string; title: string; sub: string; benefits: string[] }> = {
+const COPY: Record<EntitlementId, { eyebrow: string; title: string; sub: string; benefits: string[]; extra?: { title: string; text: string } }> = {
   business: {
     eyebrow: 'OTOHEAD İŞLETME',
     title: 'Müşterinizle bağınızı güçlendirin',
     sub: 'Aracın kabulünden müşteriye giden rapora kadar her adım telefonunuzda.',
     benefits: [
       'Plakayı okutarak araç kabul',
-      'Fotoğraflı servis raporu, WhatsApp ile müşteriye',
-      'Kontrol listesi ve garanti takibi',
-      'Kayıtlarınız hesabınızda yedekli; telefon değişse de kaybolmaz',
+      'OtoHead ile kolayca servis raporu',
+      'Kendi düzenleyeceğiniz kontrol listesi',
+      'Tek dokunuşla müşteriye gönderim',
+      'Geçmiş tüm işlemlerin kayıtları',
     ],
   },
   pro: {
@@ -33,6 +34,11 @@ const COPY: Record<EntitlementId, { eyebrow: string; title: string; sub: string;
     title: 'Reklamsız ve sınırsız',
     sub: 'Tüm araçlarınızı ve yakıt kayıtlarınızı hiçbir sınır olmadan takip edin.',
     benefits: ['Reklam yok', 'Sınırsız araç', 'Sınırsız yakıt kaydı'],
+    // Danışmanlık herkese açık; Pro'ya özelmiş gibi madde listesine konmaz.
+    extra: {
+      title: 'Ayrıca: Uzman araç danışmanlığı',
+      text: 'Almayı düşündüğünüz ilan için uzman görüşü, satacağınız aracınız için piyasa fiyat tahmini ve bütçenize uygun araç önerisi. Yanıtlar Kayıtlarım bölümünde saklanır.',
+    },
   },
 };
 
@@ -121,6 +127,12 @@ export default function Paywall({ visible, entitlement, onClose, onUnlocked, clo
                 </View>
               ))}
             </View>
+            {copy.extra && (
+              <View style={st.extra}>
+                <Text style={st.extraTitle}>{copy.extra.title}</Text>
+                <Text style={st.extraText}>{copy.extra.text}</Text>
+              </View>
+            )}
           </View>
 
           <View style={{ gap: 10, marginTop: 18 }}>
@@ -167,7 +179,7 @@ export default function Paywall({ visible, entitlement, onClose, onUnlocked, clo
             <Link label="Aboneliği yönet" onPress={openManageSubscriptions} />
           </View>
           <View style={st.links}>
-            <Link label="Kullanım Şartları" onPress={() => Linking.openURL(TERMS_URL)} />
+            <Link label="Kullanım Koşulları" onPress={() => Linking.openURL(TERMS_URL)} />
             <Link label="Gizlilik Politikası" onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} />
           </View>
 
@@ -200,6 +212,9 @@ const st = StyleSheet.create({
   title: { fontSize: 28, lineHeight: 33, fontWeight: '800', color: CREAM, letterSpacing: -0.6, marginTop: 8 },
   sub: { fontSize: 15, lineHeight: 21, color: 'rgba(244,241,232,0.8)', marginTop: 6 },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  extra: { marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(244,241,232,0.28)' },
+  extraTitle: { fontSize: 14, fontWeight: '800', color: CREAM },
+  extraText: { fontSize: 13.5, lineHeight: 19, color: 'rgba(244,241,232,0.78)', marginTop: 4 },
   check: { width: 22, height: 22, borderRadius: 11, backgroundColor: CREAM, alignItems: 'center', justifyContent: 'center' },
   benefitText: { flex: 1, fontSize: 15, color: CREAM, fontWeight: '600' },
   plan: {

@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Alert } from 'react-native';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { View, Alert, BackHandler } from 'react-native';
+import { useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { useMaintenance } from '../../hooks/useMaintenance';
 import { useMaintenanceReminders } from '../../hooks/useMaintenanceReminders';
 import { MaintenanceRecord } from '../../types';
@@ -44,6 +44,32 @@ export default function MaintenanceScreen() {
     }
   }, [route.params, cars]);
 
+  // Araç detayından çıkarken yarım kalmış işlem formu da kapanıp temizlenir;
+  // yoksa başka bir araca girince önceki aracın yarım formu açık görünüyordu.
+  const leaveCar = useCallback(() => {
+    restMaintenance.resetForm();
+    setSelectedCar(null);
+  }, [restMaintenance.resetForm, setSelectedCar]);
+
+  // Android geri tuşu: önce açık formu kapatır, sonra araç listesine döner.
+  // Eskiden doğrudan Ana Sayfa sekmesine atlıyor, yazılanlar kayboluyordu.
+  const backState = useRef({ form: false, car: false, carForm: false });
+  backState.current = {
+    form: restMaintenance.showRecordForm,
+    car: !!selectedCar,
+    carForm: maintenance.showCarForm,
+  };
+  useFocusEffect(useCallback(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const st = backState.current;
+      if (st.car && st.form) { restMaintenance.setShowRecordForm(false); return true; }
+      if (st.car) { leaveCar(); return true; }
+      if (st.carForm) { maintenance.setShowCarForm(false); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [leaveCar]));
+
   const [detailRecord,   setDetailRecord]   = useState<MaintenanceRecord | null>(null);
   const [isEditing,      setIsEditing]      = useState(false);
   const [editType,       setEditType]       = useState('');
@@ -70,7 +96,15 @@ export default function MaintenanceScreen() {
     setIsEditing(false);
   };
 
+  // Kaydetme sürerken ikinci dokunuş aynı kaydı (ve hatırlatıcılarını) iki kez oluşturmasın.
+  const savingRef = useRef(false);
   const handleAddRecordWithReminder = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try { await addRecordWithReminder(); } finally { savingRef.current = false; }
+  };
+
+  const addRecordWithReminder = async () => {
     // Önce zorunlu alan doğrulaması: geçmezse kimliği null döner ve buradan
     // çıkarız — hatırlatıcı KURULMADAN önce doğrulanmış olur. Eskiden doğrulama
     // hatırlatıcı kurulduktan sonra yapılıyordu; kaydedilmeyen (hatalı) bir
@@ -92,11 +126,20 @@ export default function MaintenanceScreen() {
   };
 
   const handleSaveEdit = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try { await saveEdit(); } finally { savingRef.current = false; }
+  };
+
+  const saveEdit = async () => {
     if (!detailRecord) return;
     if (!editType || !editDate || !editKm) {
       Alert.alert('Hata', 'Tür, tarih ve kilometre zorunludur.');
       return;
     }
+
+    // Düzenlemede de fazladan basılmış bir rakam km takibini bozmasın.
+    if (selectedCar && editKm !== detailRecord.km && !(await confirmKmJump(selectedCar.id, parseInt(editKm, 10)))) return;
 
     // Hatırlatmayı etkileyen hiçbir alan değişmediyse yeniden kurmaya gerek yok
     // — hem gereksiz "ticari araç mı?" sorusunu tekrarlamaz hem de eskiden her
@@ -137,7 +180,7 @@ export default function MaintenanceScreen() {
       {selectedCar ? (
         <CarDetailsView
           {...restMaintenance}
-          setSelectedCar={setSelectedCar}
+          setSelectedCar={car => (car ? setSelectedCar(car) : leaveCar())}
           recordType={recordType}
           recordDate={recordDate}
           recordKm={recordKm}

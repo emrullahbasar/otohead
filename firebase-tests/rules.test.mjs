@@ -51,7 +51,8 @@ await t('girişsiz kullanıcı işletme verisi OKUYAMAZ', assertFails(getDoc(doc
 await t('anonim kullanıcı kendi uid\'siyle işletme AÇAMAZ', assertFails(setDoc(doc(anon('Z'), 'businesses/Z'), { profile: { name: 'x' } })));
 await t('işletmeler koleksiyonu LİSTELENEMEZ', assertFails(getDocs(collection(pw('A'), 'businesses'))));
 await t('işletme belgesine bilinmeyen alan YAZILAMAZ', assertFails(setDoc(doc(pw('A'), 'businesses/A'), { plan: 'pro-bedava' }, { merge: true })));
-await t('işletme belgesi SİLİNEMEZ', assertFails(deleteDoc(doc(pw('A'), 'businesses/A'))));
+await t("B, A'nın işletme belgesini SİLEMEZ", assertFails(deleteDoc(doc(pw('B'), 'businesses/A'))));
+await t('anonim kullanıcı işletme belgesini SİLEMEZ', assertFails(deleteDoc(doc(anon('A'), 'businesses/A'))));
 await t('izinsiz alt koleksiyon YAZILAMAZ', assertFails(setDoc(doc(pw('A'), 'businesses/A/secrets/x'), { a: 1 })));
 await t('belge kimliği ile içerikteki id farklıysa YAZILAMAZ', assertFails(setDoc(doc(pw('A'), 'businesses/A/vehicles/v2'), vehicle('baska'))));
 
@@ -71,6 +72,7 @@ await t('rapora bilinmeyen alan EKLENEMEZ', assertFails(setDoc(doc(pw('A'), 'rep
 await t('aşırı uzun işletme adı REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + 'f'.repeat(40)), { ...report('A'), biz: { ...report('A').biz, name: 'x'.repeat(500) } })));
 await t('rapora müşteri telefonu EKLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + '1'.repeat(40)), { ...report('A'), vehicle: { ...report('A').vehicle, customerPhone: '0532' } })));
 await t('işletme kendi raporunu siler', assertSucceeds(deleteDoc(doc(pw('A'), 'reports/' + TOKEN))));
+await t('sahibi hesabını silerken işletme belgesini siler', assertSucceeds(deleteDoc(doc(pw('A'), 'businesses/A'))));
 
 console.log('\n— Rapor: logo ve fotoğraflar');
 const LOGO = 'https://firebasestorage.googleapis.com/v0/b/otohead-39e51.firebasestorage.app/o/businesses%2FA%2Flogo.jpg?alt=media&token=abc';

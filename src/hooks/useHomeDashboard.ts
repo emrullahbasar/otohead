@@ -97,10 +97,17 @@ export function useHomeDashboard(): HomeDashboard {
     series: [], monthSpend: 0, monthFills: 0, upcoming: [],
   });
   const selectedRef = useRef<string | null>(null);
+  // Hızlı art arda araç değişiminde yalnızca en son başlatılan yükleme uygulanır.
+  const seqRef = useRef(0);
+  // Son yüklenen araç listesi: başlıktan araç değişiminde liste diskten yeniden
+  // okunmaz, yalnızca seçilen aracın yakıt/km verisi yüklenir (geçiş hızlı olsun).
+  const carsRef = useRef<Car[] | null>(null);
 
-  const load = useCallback(async (preferId?: string) => {
+  const load = useCallback(async (preferId?: string, reuseCars = false) => {
+    const seq = ++seqRef.current;
     try {
-      const cars = await loadCars();
+      const cars = reuseCars && carsRef.current ? carsRef.current : await loadCars();
+      carsRef.current = cars;
       const saved = preferId ?? selectedRef.current ?? (await getConfig(HOME_CAR_KEY));
       const car = cars.find(c => c.id === saved) ?? cars[0] ?? null;
       selectedRef.current = car?.id ?? null;
@@ -109,6 +116,7 @@ export function useHomeDashboard(): HomeDashboard {
         return;
       }
       const [fuel, latest] = await Promise.all([getFuelRecords(car.id), getLatestKm(car.id).catch(() => null)]);
+      if (seq !== seqRef.current) return;
       const { analysis } = computeAnalysis(fuel);
       const now = new Date();
       let monthSpend = 0, monthFills = 0;
@@ -130,7 +138,7 @@ export function useHomeDashboard(): HomeDashboard {
         upcoming: buildUpcoming(car, latest?.km ?? null),
       });
     } catch {
-      setState(s => ({ ...s, loading: false }));
+      if (seq === seqRef.current) setState(s => ({ ...s, loading: false }));
     }
   }, []);
 
@@ -139,7 +147,7 @@ export function useHomeDashboard(): HomeDashboard {
   const selectCar = useCallback((id: string) => {
     selectedRef.current = id;
     setConfig(HOME_CAR_KEY, id).catch(() => {});
-    load(id);
+    load(id, true);
   }, [load]);
 
   return { ...state, selectCar };

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, Pressable, StyleSheet, BackHandler } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { tokens } from '../../../config/tokens';
 import { useSimpleRequest } from '../../../hooks/useSimpleRequest';
 import { useSellEstimate } from '../../../hooks/useSellEstimate';
@@ -49,6 +50,13 @@ export default function EvaluateChooser({ evaluation, sell, onOpenRecords, focus
       setSubTab('sell');
     }
   }, [evaluation.result, evaluation.submitted, sell.result, sell.submitted]);
+
+  // Android geri tuşu: alt akıştaysa seçim ekranına döner (Ana Sayfa'ya atlamaz).
+  useFocusEffect(useCallback(() => {
+    if (subTab === 'choose') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setSubTab('choose'); return true; });
+    return () => sub.remove();
+  }, [subTab]));
 
   if (subTab === 'buy')  return <EvaluateTab evaluation={evaluation} onBack={() => setSubTab('choose')} onOpenRecords={onOpenRecords} />;
   if (subTab === 'sell') return <SellTab sell={sell} onBack={() => setSubTab('choose')} />;

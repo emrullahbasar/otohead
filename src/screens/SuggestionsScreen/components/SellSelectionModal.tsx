@@ -43,7 +43,7 @@ const OTHER_PLACEHOLDERS: Record<string, string> = {
 
 const OTHER = 'Diğer';
 // Listelerin en üstünde, kullanıcının kendi değerini yazabileceğini anlatan etiketle.
-const OTHER_LABEL = 'Diğer (siz doldurabilirsiniz)';
+const OTHER_LABEL = 'Diğer (kendiniz yazın)';
 
 export const SellSelectionModal = ({
   modalType, setModalType, loading,

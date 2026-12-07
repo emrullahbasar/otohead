@@ -1,114 +1,72 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path, Ellipse, Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Ellipse, Rect, Text as SvgText } from 'react-native-svg';
 import { tokens } from '../../../config/tokens';
 import { SellPanelKey, SellPanelStatus, SellPanels } from '../../../services/suggestionApi';
 
 const t = tokens;
 
-// Kuşbakışı araç şeması — kullanıcının attığı oto ekspertiz kaplama şablonu
-// referans alınarak: kaput/tavan/bagaj ortada organik eğrilerle birleşik,
-// çamurluklar tekerlek üstünde şişkin badem biçiminde, kapılar cam/kasa
-// ayrım çizgisiyle. Her parça ayrı, dokunulabilir bir Path. Durum
-// dokunulmadıysa (Orijinal) gri, Değişen kırmızı+D, Boyalı mavi+B.
-// Koordinatlar elle ayarlanmış sabit bir ızgara (viewBox 0 0 300 450) —
-// önden (üstten) arkaya doğru.
+// Kuşbakışı araç şeması — gerçek ekspertiz şablonları gibi: ortada kaput,
+// ön cam, tavan, arka cam ve bagaj; iki yanda gövdeye yapışık çamurluk ve
+// kapı şeritleri; tekerlek, ayna, far ve stoplar yalnızca görsel. Her parça
+// ayrı, dokunulabilir bir Path (yan şeritler parmakla rahat dokunulacak
+// genişlikte tutuldu). Dokunulmadıysa (Orijinal) gri, Değişen kırmızı+D,
+// Boyalı mavi+B. viewBox 0 0 300 470, önden (üstten) arkaya.
 
-// Bağımsız köşe yarıçaplarıyla yuvarlatılmış dikdörtgen path'i üretir —
-// RN-SVG'nin Rect'i tek rx/ry aldığı için kapı şeritlerinin sadece dış
-// (gövdeye bakan) kenarını daha yuvarlak, iç kenarını daha düz göstermek
-// için bunu kullanıyoruz (gerçek bir aracın gövde hattı gibi).
-function roundedRectPath(
-  x: number, y: number, w: number, h: number,
-  rTL: number, rTR: number, rBR: number, rBL: number,
-): string {
-  return `M${x + rTL},${y} L${x + w - rTR},${y} Q${x + w},${y} ${x + w},${y + rTR} ` +
-    `L${x + w},${y + h - rBR} Q${x + w},${y + h} ${x + w - rBR},${y + h} ` +
-    `L${x + rBL},${y + h} Q${x},${y + h} ${x},${y + h - rBL} ` +
-    `L${x},${y + rTL} Q${x},${y} ${x + rTL},${y} Z`;
-}
+// Sol taraf koordinatları; sağ taraf x → 300 - x ile aynalanır.
+const L = 38, R = 78;           // yan şerit (çamurluk/kapı) dış ve iç kenarı
+const mirror = (d: string) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${300 - Number(x)},${y}`);
 
-// Çamurluk "kanca" path'i üretir — referans şablondaki gibi yalnızca TEK
-// uçta (ön çamurlukta üstte, arka çamurlukta altta) teker kemerine doğru
-// sivrilen bir kanca, diğer ucu kapıyla aynı tam genişlikte düz birleşir
-// (aradaki bel/boğum yok, tek parça gibi akar). `point` sivri ucun üstte mi
-// altta mı olacağını belirler.
-function fenderPath(
-  innerX: number, outerX: number, yTop: number, yBot: number,
-  side: 'left' | 'right', point: 'top' | 'bottom',
-): string {
-  const nearInner = innerX + (side === 'left' ? -14 : 14); // kanca ucunun iç kenara yakın x'i
-  const bulge = (yBot - yTop) * 0.4;
-  if (point === 'top') {
-    return `M${innerX},${yTop + 6} Q${innerX},${yTop} ${nearInner},${yTop} ` +
-      `Q${(nearInner + outerX) / 2},${yTop} ${outerX},${yTop + bulge} ` +
-      `L${outerX},${yBot} L${innerX},${yBot} Z`;
-  }
-  return `M${innerX},${yTop} L${outerX},${yTop} L${outerX},${yBot - bulge} ` +
-    `Q${(nearInner + outerX) / 2},${yBot} ${nearInner},${yBot} ` +
-    `Q${innerX},${yBot} ${innerX},${yBot - 6} Z`;
-}
+const LEFT_PATHS = {
+  ÖnÇamurluk: `M${R},38 Q60,38 ${L + 8},62 Q${L},86 ${L},122 L${L},158 L${R},158 Z`,
+  ÖnKapı:     `M${L},160 L${R},160 L${R},246 L${L},246 Z`,
+  ArkaKapı:   `M${L},248 L${R},248 L${R},334 L${L},334 Z`,
+  ArkaÇamurluk: `M${L},336 L${R},336 L${R},434 Q60,434 ${L + 8},410 Q${L},388 ${L},352 Z`,
+};
 
-const CAR_OUTLINE =
-  'M150,6 Q172,6 180,24 Q214,48 230,98 Q234,114 219,130 L219,320 ' +
-  'Q234,336 230,352 Q214,402 180,426 Q172,444 150,444 ' +
-  'Q128,444 120,426 Q86,402 70,352 Q66,336 81,320 L81,130 ' +
-  'Q66,114 70,98 Q86,48 120,24 Q128,6 150,6 Z';
+const KAPUT_PATH = 'M82,36 Q150,0 218,36 Q223,92 221,150 L79,150 Q77,92 82,36 Z';
+const TAVAN_PATH = 'M96,196 Q150,190 204,196 L204,292 Q150,298 96,292 Z';
+const BAGAJ_PATH = 'M79,336 L221,336 Q223,398 218,432 Q150,466 82,432 Q77,398 79,336 Z';
 
-// Kaput/bagaj ucu referans şablondaki gibi tek sivri nokta değil, far/stop
-// oyuklarının oluşturduğu hafif çift tümsek (M profili) ile çiziliyor.
-const KAPUT_PATH =
-  'M150,20 Q166,8 184,22 Q201,40 204,128 L96,128 Q99,40 116,22 Q134,8 150,20 Z';
-const BAGAJ_PATH =
-  'M96,312 L204,312 Q201,400 184,418 Q166,432 150,420 Q134,432 116,418 Q99,400 96,312 Z';
-const TAVAN_PATH = 'M108,140 Q150,126 192,140 Q208,223 192,306 Q150,322 108,306 Q92,223 108,140 Z';
+// Yalnızca görsel parçalar
+const BODY_OUTLINE = 'M82,33 Q150,-3 218,33 Q241,37 255,62 Q263,86 263,122 L263,352 Q263,388 255,411 Q241,435 218,435 Q150,469 82,435 Q59,435 45,411 Q37,388 37,352 L37,122 Q37,86 45,62 Q59,37 82,33 Z';
+const WINDSHIELD = 'M84,154 L216,154 L204,192 L96,192 Z';
+const REAR_WINDOW = 'M96,296 L204,296 L216,332 L84,332 Z';
+const WHEEL_LEFT = [{ x: 26, y: 70 }, { x: 26, y: 362 }];
+const MIRROR_LEFT = 'M38,166 Q22,164 20,176 Q22,186 38,184 Z';
 
 const SIDE_PANEL_PATHS: Record<
   'SolÖnÇamurluk' | 'SağÖnÇamurluk' | 'SolÖnKapı' | 'SağÖnKapı' |
   'SolArkaKapı' | 'SağArkaKapı' | 'SolArkaÇamurluk' | 'SağArkaÇamurluk',
   string
 > = {
-  SolÖnÇamurluk:    fenderPath(100, 18, 18, 118, 'left', 'top'),
-  SağÖnÇamurluk:    fenderPath(200, 282, 18, 118, 'right', 'top'),
-  SolÖnKapı:        roundedRectPath(14,  118, 86, 100, 6,  6, 6,  6),
-  SağÖnKapı:        roundedRectPath(200, 118, 86, 100, 6,  6, 6, 6),
-  SolArkaKapı:       roundedRectPath(14,  218, 86, 100, 6,  6, 6, 6),
-  SağArkaKapı:       roundedRectPath(200, 218, 86, 100, 6,  6, 6,  6),
-  SolArkaÇamurluk:  fenderPath(100, 18, 318, 418, 'left', 'bottom'),
-  SağArkaÇamurluk:  fenderPath(200, 282, 318, 418, 'right', 'bottom'),
+  SolÖnÇamurluk:   LEFT_PATHS.ÖnÇamurluk,
+  SağÖnÇamurluk:   mirror(LEFT_PATHS.ÖnÇamurluk),
+  SolÖnKapı:       LEFT_PATHS.ÖnKapı,
+  SağÖnKapı:       mirror(LEFT_PATHS.ÖnKapı),
+  SolArkaKapı:     LEFT_PATHS.ArkaKapı,
+  SağArkaKapı:     mirror(LEFT_PATHS.ArkaKapı),
+  SolArkaÇamurluk: LEFT_PATHS.ArkaÇamurluk,
+  SağArkaÇamurluk: mirror(LEFT_PATHS.ArkaÇamurluk),
 };
-
-// Kapı camı oyuğu — referans şablondaki gibi kapının üst kısmında, dış
-// kenara doğru yuvarlatılmış açık renkli bir dikdörtgen; yalnızca görsel.
-const DOOR_WINDOWS = [
-  roundedRectPath(22,  124, 70, 40, 4, 16, 4, 4),
-  roundedRectPath(208, 124, 70, 40, 16, 4, 4, 4),
-  roundedRectPath(22,  224, 70, 40, 4, 16, 4, 4),
-  roundedRectPath(208, 224, 70, 40, 16, 4, 4, 4),
-];
 
 const PANEL_LABEL_POS: Record<SellPanelKey, { x: number; y: number }> = {
-  Kaput:            { x: 150, y: 80  },
-  Tavan:            { x: 150, y: 224 },
-  Bagaj:            { x: 150, y: 368 },
-  SolÖnÇamurluk:    { x: 55,  y: 62  },
-  SağÖnÇamurluk:    { x: 245, y: 62  },
-  SolÖnKapı:        { x: 57,  y: 184 },
-  SağÖnKapı:        { x: 243, y: 184 },
-  SolArkaKapı:       { x: 57,  y: 284 },
-  SağArkaKapı:       { x: 243, y: 284 },
-  SolArkaÇamurluk:  { x: 55,  y: 374 },
-  SağArkaÇamurluk:  { x: 245, y: 374 },
+  Kaput:            { x: 150, y: 96  },
+  Tavan:            { x: 150, y: 244 },
+  Bagaj:            { x: 150, y: 388 },
+  SolÖnÇamurluk:    { x: 59,  y: 112 },
+  SağÖnÇamurluk:    { x: 241, y: 112 },
+  SolÖnKapı:        { x: 58,  y: 203 },
+  SağÖnKapı:        { x: 242, y: 203 },
+  SolArkaKapı:      { x: 58,  y: 291 },
+  SağArkaKapı:      { x: 242, y: 291 },
+  SolArkaÇamurluk:  { x: 59,  y: 380 },
+  SağArkaÇamurluk:  { x: 241, y: 380 },
 };
 
-const WHEELS = [
-  { cx: 12,  cy: 62  }, { cx: 288, cy: 62  },
-  { cx: 12,  cy: 374 }, { cx: 288, cy: 374 },
-];
-
 const LIGHTS = [
-  { cx: 118, cy: 32  }, { cx: 182, cy: 32  }, // far
-  { cx: 118, cy: 408 }, { cx: 182, cy: 408 }, // stop lambası
+  { cx: 104, cy: 30, rx: 14, ry: 6 }, { cx: 196, cy: 30, rx: 14, ry: 6 },   // far
+  { cx: 104, cy: 440, rx: 14, ry: 5 }, { cx: 196, cy: 440, rx: 14, ry: 5 }, // stop
 ];
 
 const FILL: Record<SellPanelStatus, string> = {
@@ -133,7 +91,7 @@ export function CarDiagram({ panels, onPressPanel }: Props) {
       <SvgText
         key={`${key}-label`}
         x={pos.x} y={pos.y + 8}
-        fontSize={24}
+        fontSize={22}
         fontWeight="bold"
         fill="#FFFFFF"
         textAnchor="middle"
@@ -157,12 +115,15 @@ export function CarDiagram({ panels, onPressPanel }: Props) {
 
   return (
     <View style={s.wrap}>
-      <Svg width="100%" height={300} viewBox="0 0 300 450">
-        <Path d={CAR_OUTLINE} fill={t.color.bg.base} stroke={t.color.border.default} strokeWidth={2} />
-
-        {WHEELS.map((w, i) => (
-          <Circle key={i} cx={w.cx} cy={w.cy} r={17} fill={t.color.text.primary} opacity={0.22} />
-        ))}
+      <Svg width="100%" height={380} viewBox="0 0 300 470">
+        {/* Tekerlekler gövdenin altından görünür */}
+        {WHEEL_LEFT.flatMap((w, i) => [
+          <Rect key={`wl${i}`} x={w.x} y={w.y} width={16} height={54} rx={7} fill={t.color.text.primary} opacity={0.75} />,
+          <Rect key={`wr${i}`} x={300 - w.x - 16} y={w.y} width={16} height={54} rx={7} fill={t.color.text.primary} opacity={0.75} />,
+        ])}
+        <Path d={BODY_OUTLINE} fill={t.color.bg.base} stroke={t.color.border.strong} strokeWidth={2} pointerEvents="none" />
+        <Path d={MIRROR_LEFT} fill={t.color.border.strong} />
+        <Path d={mirror(MIRROR_LEFT)} fill={t.color.border.strong} />
 
         {renderPanel('SolÖnÇamurluk', SIDE_PANEL_PATHS.SolÖnÇamurluk)}
         {renderPanel('SağÖnÇamurluk', SIDE_PANEL_PATHS.SağÖnÇamurluk)}
@@ -176,13 +137,17 @@ export function CarDiagram({ panels, onPressPanel }: Props) {
         {renderPanel('Tavan', TAVAN_PATH)}
         {renderPanel('Bagaj', BAGAJ_PATH)}
 
-        {DOOR_WINDOWS.map((d, i) => (
-          <Path key={i} d={d} fill={t.color.bg.base} opacity={0.55} />
-        ))}
-
+        {/* Camlar ve lambalar (dokunulmaz) */}
+        <Path d={WINDSHIELD} fill="#C9D6E6" pointerEvents="none" />
+        <Path d={REAR_WINDOW} fill="#C9D6E6" pointerEvents="none" />
         {LIGHTS.map((l, i) => (
-          <Ellipse key={i} cx={l.cx} cy={l.cy} rx={11} ry={7} fill={t.color.bg.base} opacity={0.9} />
+          <Ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} fill={i < 2 ? '#FFFFFF' : '#E7A3A3'} opacity={0.95} pointerEvents="none" />
         ))}
+        {/* Kapı kolları */}
+        {[234, 322].flatMap(y => [
+          <Rect key={`hl${y}`} x={64} y={y} width={10} height={3} rx={1.5} fill={t.color.text.muted} opacity={0.5} pointerEvents="none" />,
+          <Rect key={`hr${y}`} x={226} y={y} width={10} height={3} rx={1.5} fill={t.color.text.muted} opacity={0.5} pointerEvents="none" />,
+        ])}
 
         {(Object.keys(PANEL_LABEL_POS) as SellPanelKey[]).map(key => renderLabel(key))}
       </Svg>

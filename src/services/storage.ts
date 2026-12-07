@@ -2,6 +2,20 @@ import { getDB, getRecordNotificationIdsForCar, clearRecordNotificationRowsForCa
 import { Car, MaintenanceRecord } from '../types';
 import { DatabaseError } from '../config/errors';
 import { cancelNotificationIds } from '../notifications';
+import { parseDateString } from '../utils/dateUtils';
+
+// Kayıtlar her yerde (liste, Ana Sayfa, hatırlatmalar) "en yeniden eskiye"
+// varsayılır. Giriş sırası yetmez: eski tarihli bir bakım sonradan girilirse
+// o kayıt "en son" sayılıp hedefleri bozuyordu. Sıra: işlem tarihi, aynı
+// günse km, o da aynıysa giriş sırası (gelen dizi zaten yeniden eskiye).
+export function sortRecordsNewestFirst<T extends { date: string; km?: string | number | null }>(records: T[]): T[] {
+  const time = (r: T) => parseDateString(r.date)?.getTime() ?? 0;
+  const km = (r: T) => Number(r.km) || 0;
+  return records
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => time(b.r) - time(a.r) || km(b.r) - km(a.r) || a.i - b.i)
+    .map(x => x.r);
+}
 
 // DB'den gelen ham satır tipleri
 interface CarRow {
@@ -45,7 +59,7 @@ export const loadCars = async (): Promise<Car[]> => {
         year: car.year,
         nickname: car.nickname || '',
         plate: car.plate || '',
-        records: records.map(r => ({
+        records: sortRecordsNewestFirst(records.map(r => ({
           id: r.id,
           type: r.type,
           date: r.date,
@@ -54,7 +68,7 @@ export const loadCars = async (): Promise<Car[]> => {
           nextDate: r.nextDate || '',
           note: r.note || '',
           price: r.price ? String(r.price) : '',
-        })),
+        }))),
       });
     }
     return result;

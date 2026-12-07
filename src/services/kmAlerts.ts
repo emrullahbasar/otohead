@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { getDB, getConfig, setConfig } from './database';
-import { loadCars } from './storage';
+import { loadCars, sortRecordsNewestFirst } from './storage';
 import { parseDateString } from '../utils/dateUtils';
 
 // Hedef km'ye kalan mesafe bu eşiklerin altına indikçe bir kez bildirim gider.
@@ -42,12 +42,18 @@ export async function checkKmDueForCar(carId: string, knownKm?: number): Promise
     const current = Math.max(knownKm || 0, latest?.km || 0);
     if (!current) return;
 
-    const rows = await db.getAllAsync<{ id: string; type: string; nextKm: number }>(
-      `SELECT m.id, m.type, m.nextKm FROM maintenance_records m
-        WHERE m.carId = ? AND m.nextKm IS NOT NULL
-          AND m.rowid = (SELECT MAX(rowid) FROM maintenance_records WHERE carId = m.carId AND type = m.type)`,
+    // Her türün EN SON (işlem tarihine göre) kaydı; hedefi yoksa o tür atlanır.
+    const all = await db.getAllAsync<{ id: string; type: string; nextKm: number | null; date: string; km: number | null }>(
+      'SELECT id, type, nextKm, date, km FROM maintenance_records WHERE carId = ? ORDER BY rowid DESC',
       [carId],
     );
+    const seen = new Set<string>();
+    const rows: { id: string; type: string; nextKm: number }[] = [];
+    for (const r of sortRecordsNewestFirst(all)) {
+      if (seen.has(r.type)) continue;
+      seen.add(r.type);
+      if (r.nextKm) rows.push({ id: r.id, type: r.type, nextKm: r.nextKm });
+    }
     if (!rows.length) return;
 
     const car = await db.getFirstAsync<{ brand: string; model: string; nickname: string | null }>(

@@ -157,4 +157,5 @@ export function openManageSubscriptions() {
   Linking.openURL(url).catch(() => {});
 }
 
-export const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+// Kendi koşullarımız; Apple Standart EULA'ya da bu sayfadan bağlantı verilir.
+export { TERMS_OF_USE_URL as TERMS_URL } from '../config/legal';

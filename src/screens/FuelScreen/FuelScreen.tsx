@@ -44,12 +44,12 @@ export default function FuelScreen() {
         keyboardDismissMode="on-drag"
       >
         <View style={[carStyles.header, { paddingTop: insets.top + 14 }]}>
+          <Text style={carStyles.title} accessibilityRole="header">Yakıt Takip</Text>
           <Text style={carStyles.eyebrow} numberOfLines={1}>
             {selected
               ? `${selectedName}${selected.plate ? ' · ' + formatPlate(selected.plate) : ''}`
               : 'Tüketim ve maliyet analizi'}
           </Text>
-          <Text style={carStyles.title} accessibilityRole="header">Yakıt Takip</Text>
         </View>
 
         {loadingCars ? (
@@ -130,7 +130,7 @@ const carStyles = StyleSheet.create({
     fontSize: 14,
     color: '#5E6878',
     fontWeight: '500',
-    marginBottom: 2,
+    marginTop: 2,
   },
   title: {
     fontSize: 32,

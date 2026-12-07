@@ -11,6 +11,19 @@ import { canAddFuel, openProPaywall } from '../services/limits';
 import { maybeShowInterstitial } from '../services/ads';
 import { formatDateToString, parseDateString, isAfterToday } from '../utils/dateUtils';
 
+// Bu değerlerin üstü olağan dışı: büyük olasılıkla toplam tutar litre fiyatına
+// ya da fazladan bir rakam yazıldı. Engellemez, bir kez onay sorar.
+const UNUSUAL_LITERS = 150;
+const UNUSUAL_PRICE  = 250;
+
+const confirmUnusual = (message: string) =>
+  new Promise<boolean>(resolve => {
+    Alert.alert('Değerleri kontrol edin', message, [
+      { text: 'Düzelt',        style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Doğru, Kaydet',                  onPress: () => resolve(true)  },
+    ], { cancelable: false });
+  });
+
 function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substring(2);
 }
@@ -72,6 +85,10 @@ export const useFuelRecords = (
       Alert.alert('Hatalı Değer', 'Litre fiyatı ve alınan yakıt sıfırdan büyük bir sayı olmalıdır.');
       return false;
     }
+
+    const fmt = (n: number) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+    if (totalLiters > UNUSUAL_LITERS && !(await confirmUnusual(`Alınan yakıt ${fmt(totalLiters)} litre girildi. Doğru mu?`))) return false;
+    if (pricePerLiter > UNUSUAL_PRICE && !(await confirmUnusual(`Litre fiyatı ${fmt(pricePerLiter)} TL girildi. Toplam tutarı değil, 1 litrenin fiyatını yazdığınızdan emin olun.`))) return false;
 
     const previousKm = parseFloat(record.previousKm || '0');
     const currentKmValue = parseFloat(record.currentKm);

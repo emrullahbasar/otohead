@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, Image, ScrollView, Pressable, Modal, Alert } from "react-native";
+import { View, Text, ScrollView, Pressable, Modal, Alert } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { BUSINESS_ENABLED } from "../../business/flags";
 import { useAppRole } from "../../services/appRole";
@@ -10,31 +10,26 @@ import { useHomeDashboard, UpcomingItem } from "../../hooks/useHomeDashboard";
 import { MainTabParamList } from "../../navigation/types";
 import { styles, NAVY, CREAM } from "./styles";
 import PrivacyModal from "./PrivacyModal";
+import CarWheel from "./CarWheel";
 import Onboarding from "../Onboarding/Onboarding";
-import { formatPlate } from "../../utils/plate";
 import AdBanner from "../../components/AdBanner";
 import { openProPaywall } from "../../services/limits";
 import { useEntitlement } from "../../hooks/useEntitlement";
 import { onMonetizationChange, paymentsOn, setDevPayments } from "../../config/monetization";
 import {
-  ArrowDownIcon, ArrowUpIcon, CarIcon, ChevronDownIcon, ChevronRightIcon,
+  ArrowDownIcon, ArrowUpIcon, ChevronRightIcon,
   FuelIcon, PlusIcon, RecordTypeIcon, CalendarIcon,
 } from "../../components/icons";
 
 type NavigationProp = BottomTabNavigationProp<MainTabParamList>;
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
 const nf = (n: number, d = 0) => n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const longDate = (s?: string) => {
   if (!s) return "";
   const [d, m, y] = s.split(".").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
-};
-const todayText = () => {
-  const n = new Date();
-  return `${DAYS[n.getDay()]}, ${n.getDate()} ${MONTHS[n.getMonth()]}`;
 };
 
 // Kalan süre/mesafe ifadesi (geçmişse "geçti").
@@ -93,13 +88,11 @@ export default function HomeScreen() {
   const dash = useHomeDashboard();
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [showCars, setShowCars] = useState(false);
   const isPro = useEntitlement("pro");
   const [payOn, setPayOn] = useState(paymentsOn());
   React.useEffect(() => onMonetizationChange(() => setPayOn(paymentsOn())), []);
 
   const { car, analysis, series, upcoming } = dash;
-  const carName = car ? car.nickname || `${car.brand} ${car.model}` : "OtoHead";
   const hero = upcoming[0];
   const rest = upcoming.slice(1);
   const goCar = () => car && navigation.navigate("Araç Yönetimi", { carId: car.id, ts: Date.now() });
@@ -113,25 +106,9 @@ export default function HomeScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* ── Başlık ── */}
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow} numberOfLines={1}>
-            {todayText()}{car?.plate ? ` · ${formatPlate(car.plate)}` : ""}
-          </Text>
-          <Pressable
-            style={({ pressed }) => [styles.titleRow, pressed && dash.cars.length > 1 && styles.pressed]}
-            onPress={() => dash.cars.length > 1 && setShowCars(true)}
-            disabled={dash.cars.length < 2}
-            accessibilityRole={dash.cars.length > 1 ? "button" : "header"}
-            accessibilityLabel={dash.cars.length > 1 ? `${carName}, araç değiştir` : carName}
-          >
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{carName}</Text>
-            {dash.cars.length > 1 && <ChevronDownIcon size={22} color="#7A8494" />}
-          </Pressable>
-        </View>
-        <Image source={require("../../../assets/icon.png")} style={styles.logo} accessibilityIgnoresInvertColors />
-      </View>
+      {/* ── Başlık: logo ortada, araç tekerleği ── */}
+      {!dash.loading && <CarWheel cars={dash.cars} selectedId={car?.id ?? null} onSelect={dash.selectCar} />}
+      {dash.loading && <View style={{ height: 46, marginBottom: 18 }} />}
 
       {/* Yüklenirken boş ekran yerine kapsülün yer tutucusu */}
       {dash.loading && (
@@ -151,11 +128,10 @@ export default function HomeScreen() {
             {!car ? (
               <>
                 <View style={styles.heroTop}>
-                  <View style={[styles.heroDot, { backgroundColor: "#F0A23B" }]} />
                   <Text style={styles.heroEyebrow}>BAŞLARKEN</Text>
                 </View>
-                <Text style={styles.heroBig}>İlk aracını ekle</Text>
-                <Text style={styles.heroSub}>Bakım, muayene, sigorta ve yakıt takibi aracını eklediğin anda başlar.</Text>
+                <Text style={styles.heroBig}>İlk aracınızı ekleyin</Text>
+                <Text style={styles.heroSub}>Bakım, muayene, sigorta ve yakıt takibi aracınızı eklediğiniz anda başlar.</Text>
                 <Pressable style={({ pressed }) => [styles.heroBtn, pressed && styles.pressed]} onPress={() => navigation.navigate("Araç Yönetimi")}>
                   <PlusIcon color={NAVY} />
                   <Text style={styles.heroBtnText}>Araç ekle</Text>
@@ -176,18 +152,18 @@ export default function HomeScreen() {
                 return (
                   <>
                     <View style={styles.heroTop}>
-                      <View style={[styles.heroDot, { backgroundColor: rm.overdue ? "#F26B5B" : urgent ? "#F0A23B" : "#3DD68C" }]} />
-                      <Text style={styles.heroEyebrow}>{urgent ? "ŞU AN ÖNEMLİ" : "SIRADAKİ İŞLEM"}</Text>
+                      <Text style={styles.heroEyebrow}>{urgent ? "EN ÖNCELİKLİ" : "SIRADAKİ İŞLEM"}</Text>
                     </View>
                     <View style={styles.heroBody}>
                       <View style={{ width: 92, height: 92, alignItems: "center", justifyContent: "center" }}>
                         <Ring progress={hero.progress} overdue={rm.overdue} />
-                        <Text style={styles.ringNum} adjustsFontSizeToFit numberOfLines={1} allowFontScaling={false}>{rm.value}</Text>
+                        {/* Sabit genişlik: 7 haneli km gibi uzun sayılar halkadan taşmadan küçülür. */}
+                        <Text style={styles.ringNum} adjustsFontSizeToFit minimumFontScale={0.45} numberOfLines={1} allowFontScaling={false}>{rm.value}</Text>
                         <Text style={styles.ringUnit} allowFontScaling={false}>{rm.unit}</Text>
                       </View>
                       <View style={styles.heroTexts}>
                         <Text style={styles.heroType} numberOfLines={1}>{hero.type}</Text>
-                        <Text style={styles.heroBig} numberOfLines={2}>{rm.phrase}</Text>
+                        <Text style={styles.heroBig} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{rm.phrase}</Text>
                         {parts.length > 0 && <Text style={styles.heroSub}>{parts.join(" · ")}</Text>}
                       </View>
                     </View>
@@ -201,11 +177,10 @@ export default function HomeScreen() {
             ) : (
               <>
                 <View style={styles.heroTop}>
-                  <View style={[styles.heroDot, { backgroundColor: "#3DD68C" }]} />
                   <Text style={styles.heroEyebrow}>TAKVİM BOŞ</Text>
                 </View>
                 <Text style={styles.heroBig}>Yaklaşan bir işlem yok</Text>
-                <Text style={styles.heroSub}>Bakım, muayene, sigorta ya da kasko kaydı ekle; zamanı gelince hatırlatalım.</Text>
+                <Text style={styles.heroSub}>Bakım, muayene, sigorta ya da kasko kaydı ekleyin; zamanı gelince hatırlatalım.</Text>
                 <Pressable style={({ pressed }) => [styles.heroBtn, pressed && styles.pressed]} onPress={goCar}>
                   <PlusIcon color={NAVY} />
                   <Text style={styles.heroBtnText}>İşlem ekle</Text>
@@ -268,10 +243,10 @@ export default function HomeScreen() {
             <Pressable style={({ pressed }) => [styles.emptyTile, pressed && styles.pressed]} onPress={goFuel}>
               <View style={styles.emptyIcon}><FuelIcon size={22} /></View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.emptyTitle}>{dash.fuelCount === 0 ? "İlk dolumunu ekle" : "Tüketim hesaplanıyor"}</Text>
+                <Text style={styles.emptyTitle}>{dash.fuelCount === 0 ? "İlk dolumunuzu ekleyin" : "Tüketim hesaplanıyor"}</Text>
                 <Text style={styles.emptyText}>
                   {dash.fuelCount === 0
-                    ? "Fişi okut, tüketimini ve km başı maliyetini OtoHead hesaplasın."
+                    ? "Fişi okutun; tüketimi ve km başı maliyeti OtoHead hesaplasın."
                     : "Ortalama tüketim için iki tam (depo dolu) dolum kaydı gerekiyor."}
                 </Text>
               </View>
@@ -360,33 +335,6 @@ export default function HomeScreen() {
         )}
         <Text style={styles.footerText} numberOfLines={1} adjustsFontSizeToFit>OtoHead • Araç Danışmanlık ve Takip Uygulaması</Text>
       </View>
-
-      {/* ── Araç seçici ── */}
-      <Modal visible={showCars} transparent animationType="fade" onRequestClose={() => setShowCars(false)}>
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCars(false)}>
-          <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} onPress={() => {}}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>Araç seç</Text>
-            {dash.cars.map(c => (
-              <Pressable
-                key={c.id}
-                style={({ pressed }) => [styles.sheetRow, c.id === car?.id && styles.sheetRowActive, pressed && styles.pressed]}
-                onPress={() => { dash.selectCar(c.id); setShowCars(false); }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
-                  <CarIcon size={22} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.sheetName} numberOfLines={1}>{c.nickname || `${c.brand} ${c.model}`}</Text>
-                    <Text style={styles.sheetSub} numberOfLines={1}>
-                      {[c.brand, c.model, c.year].filter(Boolean).join(" ")}{c.plate ? ` · ${formatPlate(c.plate)}` : ""}
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       <PrivacyModal visible={showPrivacy} onClose={() => setShowPrivacy(false)} />
       <Modal visible={showGuide} animationType="slide" statusBarTranslucent onRequestClose={() => setShowGuide(false)}>

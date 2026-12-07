@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useCarSelector } from './useCarSelector';
-import { useFuelForm }    from './useFuelForm';
+import { useFuelForm, EMPTY_FORM } from './useFuelForm';
 import { useFuelRecords } from './useFuelRecords';
 
 export const useFuel = (initialCarId?: string, initialTs?: number) => {
@@ -23,10 +23,20 @@ export const useFuel = (initialCarId?: string, initialTs?: number) => {
     fuelRecords.setFilter('last5');
   }, [carSelector.selectedCarId]);
 
+  // Kaydetme sürerken ikinci dokunuş aynı dolumu iki kez yazmasın.
+  const savingRef = useRef(false);
   const handleCalculateAndSave = async () => {
-    // Eksik/hatalı girişte form silinmesin; yalnızca kayıt başarılıysa sıfırla.
-    const saved = await fuelRecords.handleCalculateAndSave(fuelForm.record);
-    if (saved) fuelForm.resetForm(fuelForm.record.currentKm);
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try {
+      // Eksik/hatalı girişte form silinmesin; yalnızca kayıt başarılıysa sıfırla.
+      const saved = await fuelRecords.handleCalculateAndSave(fuelForm.record);
+      // Önceki km, kayıtlar yeniden yüklenirken en yüksek km'ye ayarlandı; onu koru
+      // (geriye tarihli bir kayıt girildiyse onun km'si "önceki km" olmasın).
+      if (saved) fuelForm.setRecord(prev => ({ ...EMPTY_FORM, previousKm: prev.previousKm }));
+    } finally {
+      savingRef.current = false;
+    }
   };
 
   return {

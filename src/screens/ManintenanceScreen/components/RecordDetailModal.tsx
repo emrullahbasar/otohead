@@ -214,6 +214,7 @@ export const RecordDetailModal = ({
                   {IS_IOS && showEditDatePicker && (
                     <DateTimePicker
                       value={parseDateString(editDate)}
+                      maximumDate={new Date()}
                       mode="date"
                       display="inline"
                       locale="tr-TR"
@@ -236,6 +237,7 @@ export const RecordDetailModal = ({
                       {IS_IOS && showEditNextDatePicker && (
                         <DateTimePicker
                           value={parseDateString(editNextDate)}
+                          minimumDate={editDate ? parseDateString(editDate) : undefined}
                           mode="date"
                           display="inline"
                           locale="tr-TR"
@@ -384,6 +386,7 @@ export const RecordDetailModal = ({
         isVisible={!IS_IOS && showEditDatePicker}
         mode="date"
         date={parseDateString(editDate)}
+        maximumDate={new Date()}
         display="inline"
         onConfirm={handleDateConfirm}
         onCancel={() => setShowEditDatePicker(false)}
@@ -398,6 +401,7 @@ export const RecordDetailModal = ({
         isVisible={!IS_IOS && showEditNextDatePicker}
         mode="date"
         date={parseDateString(editNextDate)}
+        minimumDate={editDate ? parseDateString(editDate) : undefined}
         display="inline"
         onConfirm={(date: Date) => {
           setNextDateTouched(true);

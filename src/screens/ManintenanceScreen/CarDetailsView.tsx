@@ -47,6 +47,7 @@ interface Props {
   handleDeleteRecord:(id: string) => void;
   openDetail:        (record: MaintenanceRecord) => void;
   handleUpdatePlate: (car: Car, plate: string) => Promise<string | null>;
+  resetForm:         () => void;
 }
 
 export const CarDetailsView = ({
@@ -62,6 +63,7 @@ export const CarDetailsView = ({
   setModalType,
   handleAddRecord, handleDeleteRecord, openDetail,
   handleUpdatePlate,
+  resetForm,
 }: Props) => {
   const insets = useSafeAreaInsets();
   const [showDatePicker,     setShowDatePicker]     = useState(false);
@@ -240,8 +242,8 @@ export const CarDetailsView = ({
                           değişir) — bu yüzden kesin bir kural değil, yalnızca boş bırakılırsa
                           kullanılacak kaba bir varsayımdır; gerçek değeri biliniyorsa girilmeli. */}
                       {kmNow > 0
-                        ? `Boş bırakırsan kabaca ${formatNumber(String(kmNow + interval.km))} km olarak ayarlanır (işlem km'sine +${formatNumber(String(interval.km))} km, genel bir varsayımdır). Aracınız/parçanız için gerçek değeri biliyorsanız buraya girin. Ayrıca ${interval.years} yıl sonrası için tarih hatırlatıcısı kurulur.`
-                        : `Boş bırakırsan işlem kilometresine kabaca ${formatNumber(String(interval.km))} km eklenerek ayarlanır (genel bir varsayımdır, aracınız için gerçek değeri biliyorsanız girin). Ayrıca ${interval.years} yıl sonrası için tarih hatırlatıcısı kurulur.`}
+                        ? `Boş bırakılırsa kabaca ${formatNumber(String(kmNow + interval.km))} km olarak ayarlanır (işlem km'sine +${formatNumber(String(interval.km))} km, genel bir varsayımdır). Aracınız/parçanız için gerçek değeri biliyorsanız buraya girin. Ayrıca ${interval.years} yıl sonrası için tarih hatırlatıcısı kurulur.`
+                        : `Boş bırakılırsa işlem kilometresine kabaca ${formatNumber(String(interval.km))} km eklenerek ayarlanır (genel bir varsayımdır, aracınız için gerçek değeri biliyorsanız girin). Ayrıca ${interval.years} yıl sonrası için tarih hatırlatıcısı kurulur.`}
                     </Text>
                   )}
                 </>
@@ -281,7 +283,7 @@ export const CarDetailsView = ({
               <Pressable style={styles.button} onPress={handleAddRecord}>
                 <Text style={styles.buttonText}>Kaydet</Text>
               </Pressable>
-              <Pressable style={styles.cancelButton} onPress={() => setShowRecordForm(false)}>
+              <Pressable style={styles.cancelButton} onPress={resetForm}>
                 <Text style={styles.cancelText}>İptal</Text>
               </Pressable>
             </View>
@@ -306,7 +308,7 @@ export const CarDetailsView = ({
                   ? <ActivityIndicator color="#0F2D52" />
                   : <Text style={styles.pdfButtonText}>Bakım Geçmişini PDF Olarak Paylaş</Text>}
               </Pressable>
-              <Text style={styles.pdfHint}>Aracını satarken tüm bakım kayıtlarını OtoHead logolu tek bir belgeyle alıcıya gönderebilirsin.</Text>
+              <Text style={styles.pdfHint}>Aracınızı satarken tüm bakım kayıtlarını OtoHead logolu tek bir belgeyle alıcıya gönderebilirsiniz.</Text>
             </>
           )}
         </ScrollView>
@@ -316,6 +318,7 @@ export const CarDetailsView = ({
         isVisible={showDatePicker}
         mode="date"
         date={parseDateString(recordDate)}
+        maximumDate={new Date()}
         display="inline"
         onConfirm={(date: Date) => { setRecordDate(formatDateToString(date)); setShowDatePicker(false); }}
         onCancel={() => setShowDatePicker(false)}
@@ -330,6 +333,7 @@ export const CarDetailsView = ({
         isVisible={showNextDatePicker}
         mode="date"
         date={parseDateString(recordNextDate)}
+        minimumDate={recordDate ? parseDateString(recordDate) : undefined}
         display="inline"
         onConfirm={(date: Date) => { setRecordNextDate(formatDateToString(date)); setShowNextDatePicker(false); }}
         onCancel={() => setShowNextDatePicker(false)}

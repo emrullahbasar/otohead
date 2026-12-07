@@ -1,12 +1,13 @@
 // "İşletme" sekmesi: işletme bilgileri, tanıtım, mod değiştirme. İleride
 // abonelik, öneri kodu ve hesap ayarları da burada olacak.
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image, Alert } from 'react-native';
 import { BusinessProfile } from '../types';
 import { displayPhone } from '../format';
 import { Card, SectionTitle, s, t } from '../ui';
 import { paymentsOn } from '../../config/monetization';
 import { ChevronRight } from '../Icons';
+import DeleteAccountModal from './DeleteAccountModal';
 
 interface Props {
   header: React.ReactNode;
@@ -21,9 +22,11 @@ interface Props {
   onSwitchToPersonal: () => void;
   email: string;
   onLogout: () => void;
+  onDeleteAccount: (password: string) => Promise<string | null>;
 }
 
-export default function BusinessSettingsScreen({ header, profile, onEditProfile, onEditChecklist, subscribed, emailVerified, onResendVerification, onSubscription, onGuide, onSwitchToPersonal, email, onLogout }: Props) {
+export default function BusinessSettingsScreen({ header, profile, onEditProfile, onEditChecklist, subscribed, emailVerified, onResendVerification, onSubscription, onGuide, onSwitchToPersonal, email, onLogout, onDeleteAccount }: Props) {
+  const [deleting, setDeleting] = useState(false);
   const confirmSwitch = () => Alert.alert(
     'Bireysel Moda Geç',
     'OtoHead, kendi aracınızı takip edeceğiniz bireysel modda açılacak. İşletme kayıtlarınız silinmez; istediğiniz zaman ayarlardan geri dönebilirsiniz.',
@@ -84,6 +87,7 @@ export default function BusinessSettingsScreen({ header, profile, onEditProfile,
             'Çıkış Yap', 'Bu telefondaki işletme kayıtları kaldırılacak; hesabınıza tekrar girdiğinizde geri yüklenecek.',
             [{ text: 'Vazgeç', style: 'cancel' }, { text: 'Çıkış Yap', style: 'destructive', onPress: onLogout }],
           )} />
+          <Row title="Hesabı sil" sub="Hesabınız ve tüm işletme kayıtlarınız kalıcı olarak silinir" danger onPress={() => setDeleting(true)} />
         </View>
 
         <SectionTitle>Kullanım modu</SectionTitle>
@@ -91,17 +95,18 @@ export default function BusinessSettingsScreen({ header, profile, onEditProfile,
           <Row title="Bireysel moda geç" sub="Kendi aracınızın yakıt ve bakımını takip edin" onPress={confirmSwitch} first />
         </View>
       </ScrollView>
+      <DeleteAccountModal visible={deleting} email={email} onClose={() => setDeleting(false)} onDelete={onDeleteAccount} />
     </View>
   );
 }
 
-function Row({ title, sub, onPress, first }: { title: string; sub?: string; onPress: () => void; first?: boolean }) {
+function Row({ title, sub, onPress, first, danger }: { title: string; sub?: string; onPress: () => void; first?: boolean; danger?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', paddingVertical: t.spacing.md, gap: t.spacing.sm },
         !first && { borderTopWidth: 1, borderTopColor: t.color.border.divider }, pressed && { opacity: 0.6 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={[s.body, { fontWeight: '600' }]}>{title}</Text>
+        <Text style={[s.body, { fontWeight: '600' }, danger && { color: t.color.danger.default }]}>{title}</Text>
         {sub ? <Text style={s.muted}>{sub}</Text> : null}
       </View>
       <ChevronRight />

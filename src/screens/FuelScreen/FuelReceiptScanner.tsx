@@ -184,7 +184,7 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={sc.bannerTitle}>Fişi okut</Text>
-            <Text style={sc.bannerSub}>Fotoğraf çek ya da galeriden seç; alanlar kendiliğinden dolar</Text>
+            <Text style={sc.bannerSub}>Fotoğraf çekin ya da galeriden seçin; alanlar kendiliğinden dolar</Text>
           </View>
           <ChevronRightIcon color="rgba(244,241,232,0.7)" />
         </View>

@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { User } from 'firebase/auth';
-import { currentUser, fetchAll, getLocalOwner, isActiveDevice, onUserChange, setLocalOwner, signOut, refreshEmailVerified, resendVerification } from './cloud';
+import { authErrorText, currentUser, deleteAccount, fetchAll, getLocalOwner, isActiveDevice, onUserChange, setLocalOwner, signOut, refreshEmailVerified, resendVerification } from './cloud';
 import { flush } from './sync';
 import AuthScreen from './screens/AuthScreen';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -29,7 +29,7 @@ import JobFormScreen from './screens/JobFormScreen';
 import JobScreen from './screens/JobScreen';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { CarIcon, ShieldIcon, StoreIcon, TodayIcon } from './Icons';
-import { ScanIcon } from '../components/icons';
+import { DocumentIcon, ScanIcon } from '../components/icons';
 import { FloatingTabBar, StatusBarShield } from '../navigation/FloatingTabBar';
 import { s, t } from './ui';
 import { getChecklist } from './checklist';
@@ -59,6 +59,7 @@ const BizContext = React.createContext<{
   openGuide: () => void;
   email: string;
   logout: () => void;
+  removeAccount: (password: string) => Promise<string | null>;
   subscribed: boolean | null;
   // Yeni kayıt açan işlemler (araç kabul, yeni iş) abonelik ister; abonelik
   // yoksa işlem yerine abonelik ekranı açılır. Geçmiş kayıtlar ve raporlar
@@ -202,6 +203,23 @@ export default function BusinessApp() {
     }
   };
 
+  // Hesabı kalıcı olarak sil. Hata varsa kullanıcıya gösterilecek metni döndürür.
+  const removeAccount = async (password: string): Promise<string | null> => {
+    try {
+      await deleteAccount(password);
+    } catch (e) {
+      const code = (e as { code?: string })?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') return 'Şifre hatalı.';
+      return authErrorText(e);
+    }
+    await wipeLocalBusiness().catch(() => {});
+    await signOut().catch(() => {});
+    setProfile(null);
+    setUser(null);
+    Alert.alert('Hesabınız silindi', 'İşletme hesabınız ve tüm kayıtlarınız kalıcı olarak silindi.');
+    return null;
+  };
+
   const closeGuide = () => {
     setShowGuide(false);
     setConfig(GUIDE_KEY, new Date().toISOString()).catch(() => {});
@@ -249,7 +267,7 @@ export default function BusinessApp() {
 
   return (
     <BizContext.Provider value={{
-      profile, setProfile, openGuide: () => setShowGuide(true), email: user.email ?? '', logout,
+      profile, setProfile, openGuide: () => setShowGuide(true), email: user.email ?? '', logout, removeAccount,
       subscribed, requireSub, openPaywall: () => setPaywall(true),
       emailVerified, resendVerification: resendVerificationMail, checkVerified,
     }}>
@@ -294,7 +312,7 @@ function BusinessTabs() {
           {...props}
           specs={{
             Bugün: { label: 'Bugün', Icon: TodayIcon },
-            Araçlar: { label: 'Araçlar', Icon: CarIcon },
+            Araçlar: { label: 'Kayıtlar', Icon: DocumentIcon },
             Kabul: { label: 'Kabul', Icon: ScanIcon, action: intake, accessibilityLabel: 'Yeni araç kabul, plakayı okut' },
             Garantiler: { label: 'Garantiler', Icon: ShieldIcon },
             İşletme: { label: 'İşletme', Icon: StoreIcon },
@@ -329,7 +347,7 @@ function VehiclesTab() {
   const { requireSub } = useBiz();
   return (
     <VehiclesScreen
-      header={<ScreenHeader title="Araçlar" subtitle="Plaka, müşteri adı veya telefonla arayın" />}
+      header={<ScreenHeader title="Kayıtlar" subtitle="Geçmiş tüm kayıtlara erişim" />}
       onOpenVehicle={id => nav.navigate('Vehicle', { id })}
       onNewVehicle={plate => requireSub(() => nav.navigate('VehicleForm', { plate }))}
     />
@@ -347,7 +365,7 @@ function WarrantiesTab() {
 }
 
 function SettingsTab() {
-  const { profile, openGuide, email, logout, subscribed, openPaywall, emailVerified, resendVerification: resendMail } = useBiz();
+  const { profile, openGuide, email, logout, removeAccount, subscribed, openPaywall, emailVerified, resendVerification: resendMail } = useBiz();
   const { switchRole } = useAppRole();
   const nav = useNavigation<any>();
   return (
@@ -364,6 +382,7 @@ function SettingsTab() {
       onSwitchToPersonal={() => switchRole('personal')}
       email={email}
       onLogout={logout}
+      onDeleteAccount={removeAccount}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Car } from '../types';
@@ -77,7 +77,15 @@ export const useCarManager = () => {
     setPlateRaw(''); setPlateError('');
   };
 
+  // Kaydetme sürerken ikinci dokunuş aynı aracı iki kez eklemesin.
+  const addingRef = useRef(false);
   const handleAddCar = async () => {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    try { await addCar(); } finally { addingRef.current = false; }
+  };
+
+  const addCar = async () => {
     if (!brand || !model || !year) {
       Alert.alert('Hata', 'Marka, model ve yıl zorunludur.');
       return;

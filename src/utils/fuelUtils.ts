@@ -56,6 +56,7 @@ export function filterRecords(records: FuelRecord[], filter: FilterType): FuelRe
   if (filter === '1month')  limit.setMonth(now.getMonth() - 1);
   if (filter === '6months') limit.setMonth(now.getMonth() - 6);
   if (filter === '1year')   limit.setFullYear(now.getFullYear() - 1);
+  limit.setHours(0, 0, 0, 0); // sınır gününün kayıtları da dahil olsun
   return records.filter(r => {
     const [d, m, y] = r.date.split('.').map(Number);
     return new Date(y, m - 1, d) >= limit;

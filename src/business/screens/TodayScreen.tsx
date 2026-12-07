@@ -72,10 +72,8 @@ export default function TodayScreen({ profile, onIntake, onOpenJob, locked, onSu
       {/* Başlık */}
       <View style={st.header}>
         <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={st.eyebrow} numberOfLines={1}>
-            {profile.name} · {now.getDate()} {MONTHS[now.getMonth()]} {DAYS[now.getDay()]}
-          </Text>
           <Text style={st.title} accessibilityRole="header">Bugün</Text>
+          <Text style={st.eyebrow} numberOfLines={1}>{profile.name}</Text>
         </View>
         <Image
           source={profile.logoUri ? { uri: profile.logoUri } : require('../../../assets/icon.png')}
@@ -107,12 +105,11 @@ export default function TodayScreen({ profile, onIntake, onOpenJob, locked, onSu
       {/* Canlı kapsül */}
       <View style={st.hero}>
         <View style={st.heroTop}>
-          <View style={[st.dot, { backgroundColor: unsent.length > 0 ? '#F0A23B' : '#3DD68C' }]} />
           <Text style={st.heroEyebrow}>ATÖLYE BUGÜN</Text>
-          {todays.length > 0 && <Text style={st.heroRight}>{todaysSent}/{todays.length} rapor gönderildi</Text>}
         </View>
         <Text style={st.heroBig}>{headline}</Text>
         <Text style={st.heroSub}>{subline}</Text>
+        {todays.length > 0 && <Text style={[st.heroSub, { marginTop: 2 }]}>{todaysSent}/{todays.length} rapor gönderildi</Text>}
         <Pressable
           onPress={onIntake}
           accessibilityRole="button"
@@ -241,7 +238,7 @@ const st = StyleSheet.create({
   lockTitle: { fontSize: 15, fontWeight: '800', color: '#6B4A12' },
   lockText: { fontSize: 13, lineHeight: 18, color: '#6B4A12', marginTop: 2 },
   lockBtn: { fontSize: 14.5, fontWeight: '800', color: '#0B2550' },
-  eyebrow: { fontSize: 14, color: MUTED, fontWeight: '500', marginBottom: 2 },
+  eyebrow: { fontSize: 14, color: MUTED, fontWeight: '500', marginTop: 2 },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '800', color: INK, letterSpacing: -0.8 },
   logo: { width: 46, height: 46, borderRadius: 12 },
 
@@ -249,12 +246,12 @@ const st = StyleSheet.create({
     backgroundColor: NAVY, borderRadius: 28, padding: 18, zIndex: 2,
     shadowColor: '#0A1E40', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.25, shadowRadius: 22, elevation: 10,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   heroEyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, color: 'rgba(244,241,232,0.85)' },
   heroRight: { marginLeft: 'auto', fontSize: 13, color: 'rgba(244,241,232,0.7)' },
-  heroBig: { fontSize: 25, lineHeight: 30, fontWeight: '800', color: CREAM, letterSpacing: -0.5 },
-  heroSub: { fontSize: 14.5, color: 'rgba(244,241,232,0.78)', marginTop: 4 },
+  heroBig: { fontSize: 25, lineHeight: 30, fontWeight: '800', color: CREAM, letterSpacing: -0.5, textAlign: 'center' },
+  heroSub: { fontSize: 14.5, color: 'rgba(244,241,232,0.78)', marginTop: 4, textAlign: 'center' },
   heroBtn: {
     marginTop: 16, minHeight: 52, borderRadius: 26, backgroundColor: CREAM,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,

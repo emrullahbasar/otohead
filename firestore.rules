@@ -24,7 +24,8 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['profile', 'activeDevice', 'deviceAt', 'updatedAt'])
         && (!('activeDevice' in request.resource.data) || smallStr(request.resource.data.activeDevice, 100));
-      allow delete: if false;
+      // Hesap silme (uygulama içi "Hesabı sil") için yalnızca sahibi silebilir.
+      allow delete: if isOwner(uid);
 
       match /vehicles/{id} {
         allow read, delete: if isOwner(uid);
