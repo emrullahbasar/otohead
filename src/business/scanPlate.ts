@@ -62,7 +62,12 @@ export async function pickPhoto(fromCamera: boolean): Promise<string | null> {
       return null;
     }
   }
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: 'images', quality: 0.6 };
+  // iOS galerisi HEIC verebilir; Chrome/Android tarayıcıları HEIC gösteremediği
+  // için rapordaki logo/fotoğraf kırık çıkıyordu. "Compatible" seçici JPEG'e çevirir.
+  const opts: ImagePicker.ImagePickerOptions = {
+    mediaTypes: 'images', quality: 0.6,
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  };
   const r = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   return r.canceled ? null : r.assets[0].uri;
 }

@@ -56,7 +56,7 @@ Reklam: banner (Ana Sayfa, Yakıt geçmişi, Araç listesi) + kayıt sonrası ge
 - [ ] `src/config/monetization.ts`: `PAYMENTS_ENABLED = true`, `ADS_ENABLED = true`
 - [ ] İşletme modunu da açacaksak: `src/business/flags.ts` → `BUSINESS_ENABLED = true`
 - [ ] EAS build (iOS + Android) → TestFlight / dahili test: sandbox satın alma, deneme, geri yükleme, iptal, reklam rızası.
-- [ ] App Review notu: "Abonelik ekranı: Ayarlar > Abonelik ve İşletme modu; Pro: Ana Sayfa alt bilgisi."
+- [ ] App Review notu: Pro → Ana Sayfa alt bilgisi "OtoHead Pro"; İşletme → "İşletme moduna geçin" > demo hesap > İşletme sekmesi > Abonelik. (Hazır metin: Mağaza Görselleri 1.0.1/MAGAZA-1.0.1.md)
 
 ## Geliştirmede deneme
 Geliştirme derlemesinde Ana Sayfa'nın en altında **"[Geliştirici] Ücretli özellikler: KAPALI/AÇIK"** düğmesi var; açınca sınırlar, Pro ekranı ve işletme kilidi devreye girer (mağaza ürünleri olmadan satın alma düğmesi pasif; abonelik ekranındaki "[Geliştirici] Aboneliği aç" ile yetki elle açılır).
