@@ -61,9 +61,12 @@ service cloud.firestore {
 
     // Yalnızca bu projenin Storage'ından indirme bağlantısı (başka siteye/projeye
     // bağlantı konamaz). Desen join ile birleştirilmiş listede de kullanılır;
-    // [^|] sınırı, tek öğeye ayraçla ikinci bir adres gizlenmesini engeller.
+    // [^|] sınırı, tek öğeye ayraçla ikinci bir adres gizlenmesini engeller; [^/]
+    // sınırı ise yol atlamayı (/o/../../başka-bucket/…) engeller — getDownloadURL
+    // nesne yolundaki her '/' karakterini %2F olarak kodladığından meşru bağlantılar
+    // bu desene her zaman uyar.
     function storageRe() {
-      return 'https://firebasestorage[.]googleapis[.]com/v0/b/otohead-39e51[.]firebasestorage[.]app/o/[^|]{1,900}';
+      return 'https://firebasestorage[.]googleapis[.]com/v0/b/otohead-39e51[.]firebasestorage[.]app/o/[^|/]{1,900}';
     }
     function storageUrl(u) {
       return u is string && u.size() <= 1000 && u.matches('^' + storageRe() + '$');

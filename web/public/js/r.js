@@ -4,7 +4,11 @@
   var API_KEY = 'AIzaSyCZfXw26QYD3narzLE3SdexC521TswlldE'; // herkese açık web anahtarı; erişimi güvenlik kuralları sınırlar
   // Yalnızca bu projenin Storage'ı (firestore.rules#storageUrl ve CSP img-src ile aynı kapsam).
   var STORAGE_PREFIX = 'https://firebasestorage.googleapis.com/v0/b/' + PROJECT + '.firebasestorage.app/o/';
-  function isOwnStorageUrl(u) { return typeof u === 'string' && u.indexOf(STORAGE_PREFIX) === 0; }
+  function isOwnStorageUrl(u) {
+    // Önek + nesne adı; nesne adında ham '/' olamaz (getDownloadURL hepsini %2F yapar),
+    // böylece '/o/../../başka-bucket/…' ile yol atlanamaz.
+    return typeof u === 'string' && u.indexOf(STORAGE_PREFIX) === 0 && u.indexOf('/', STORAGE_PREFIX.length) === -1;
+  }
   var APP_STORE = 'https://apps.apple.com/app/id6818459446';
   var PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.emrullah4.otohead';
   var MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];

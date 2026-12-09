@@ -142,6 +142,7 @@ await t('SALDIRI: fotoğraf alanına rastgele harici URL KONAMAZ', assertFails(s
 await t('SALDIRI: fotoğraf olarak BAŞKA projenin Storage bağlantısı KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: ['https://firebasestorage.googleapis.com/v0/b/baska-proje.firebasestorage.app/o/x.jpg'] }))));
 await t('SALDIRI: fotoğraf listesine javascript: şeması KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: ['javascript:alert(1)'] }))));
 await t('SALDIRI: fotoğraf listesine metin olmayan öğe KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: [{ a: 1 }] }))));
+await t('SALDIRI: fotoğraf URL\'sinde yol atlama (/o/../../başka-bucket) KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: [FB + '../../baska-bucket/o/x.png'] }))));
 await t('SALDIRI: fotoğraf URL\'sinde ayraç (|) ile ikinci adres GİZLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: [photoUrl(1) + '|https://kotu-site.example/x'] }))));
 await t('SALDIRI: job içine bilinmeyen (büyük) alan EKLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { depo: 'x'.repeat(200000) }))));
 await t('SALDIRI: aşırı uzun usta notu REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { note: 'x'.repeat(5000) }))));
