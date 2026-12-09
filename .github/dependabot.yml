@@ -1,0 +1,19 @@
+# Dependabot — yalnızca GitHub Actions sürümleri (CI tedarik zinciri).
+#
+# Workflow'daki action'lar commit SHA'sına sabitli olduğundan (.github/workflows/
+# security.yml) güncellemeleri kendiliğinden gelmez; Dependabot SHA'yı ve yorumdaki
+# sürümü birlikte yükselten PR açar.
+#
+# npm bilerek YOK: Expo SDK paketleri (~54.x) birbirine sıkı bağlıdır, otomatik major
+# yükseltme native build'i bozar. Zafiyet uyarıları için repo ayarlarında
+# "Dependabot security updates"i açın (Settings → Code security).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]

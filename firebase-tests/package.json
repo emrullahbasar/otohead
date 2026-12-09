@@ -1,0 +1,14 @@
+{
+  "name": "otohead-firebase-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firestore ve Storage güvenlik kuralları testleri (emülatör)",
+  "scripts": {
+    "test": "cd .. && firebase emulators:exec --only firestore,storage --project otohead-rules-test \"node firebase-tests/rules.test.mjs firestore.rules storage.rules\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "4.0.1",
+    "firebase": "11.10.0",
+    "firebase-tools": "13.35.1"
+  }
+}

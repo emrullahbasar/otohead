@@ -53,3 +53,6 @@ yarn-error.*
 
 # Firebase Hosting yerel önbelleği
 web/.firebase/
+
+# Firebase emülatör günlükleri
+*-debug.log

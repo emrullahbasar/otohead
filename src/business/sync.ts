@@ -4,6 +4,7 @@
 // kutuda kalır; uygulama açılınca / ekrana dönülünce yeniden denenir.
 import { getDB } from '../services/database';
 import { applyOp, CloudOp, currentUser } from './cloud';
+import { isPermanentCloudError } from './cloudErrors';
 import { BizJob, BizVehicle, BusinessProfile, DEFAULT_THANK_YOU } from './types';
 import { reportIssues } from './checklist';
 
@@ -30,34 +31,51 @@ export async function enqueue(op: CloudOp) {
 let flushing: Promise<number> | null = null;
 
 // Bekleyen değişiklikleri gönderir; gönderilemeyen kalır. Kalan sayısını döner.
+//
+// İki tür hata ayrılır (bkz. cloudErrors.ts):
+//  • GEÇİCİ (ağ yok, sunucu meşgul…): sıra korunur — rapor, fotoğrafları
+//    yüklenmeden gönderilmesin — kuyruk burada durur, sonra yeniden denenir.
+//  • KALICI (kural reddi, geçersiz veri): aynı satır asla başarılı olmayacağı için
+//    kuyruğun GERİSİNİ bloke etmemeli. Aksi halde tek bir reddedilen kayıt, o
+//    andan sonraki TÜM değişikliklerin buluta (yani yedeğe) gitmesini sonsuza dek
+//    engellerdi. Satır silinmez (veri kaybı yok), kuyrukta kalır ve sayıya dahildir.
+//    Tek istisna bağımlılık: atlanan bir iş kaydının RAPORU da bekler (aşağıda).
 export function flush(): Promise<number> {
   if (!flushing) {
     flushing = (async () => {
       await ensureOutbox();
       const db = await getDB();
-      if (!currentUser()) {
-        const r = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM biz_outbox');
-        return r?.c ?? 0;
-      }
+      const remaining = async () =>
+        (await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM biz_outbox'))?.c ?? 0;
+      if (!currentUser()) return remaining();
+      const skipped = new Set<string>();
       // Gönderim sürerken kuyruğa yeni kayıt düşebilir (ör. iş kaydı gönderilirken
       // raporun güncellenmesi); kuyruk boşalana ya da bir hata olana kadar devam et.
       for (let round = 0; round < 20; round++) {
-        const rows = await db.getAllAsync<{ key: string; op: string; ts: string }>('SELECT * FROM biz_outbox ORDER BY ts');
-        if (!rows.length) return 0;
+        const rows = (await db.getAllAsync<{ key: string; op: string; ts: string }>(
+          'SELECT * FROM biz_outbox ORDER BY ts',
+        )).filter(r => !skipped.has(r.key));
+        if (!rows.length) break;
         for (const row of rows) {
           try {
             await applyOp(JSON.parse(row.op) as CloudOp);
             // Gönderim sırasında aynı belge yeniden değiştiyse (ts farklı) silme.
             await db.runAsync('DELETE FROM biz_outbox WHERE key = ? AND ts = ?', [row.key, row.ts]);
-          } catch {
-            // Sırayı bozma: rapor, fotoğrafları yüklenmeden gönderilmesin.
-            const r = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM biz_outbox');
-            return r?.c ?? 1;
+          } catch (e) {
+            if (isPermanentCloudError(e)) {
+              skipped.add(row.key);
+              // Rapor, iş kaydı gönderilirken yüklenen fotoğrafların bağlantılarını kullanır
+              // (cloud.applyOp). İş satırı atlandıysa ona bağlı rapor da bu turda beklesin;
+              // aksi halde rapor fotoğrafsız yayınlanır ve sonradan düzelmez.
+              const failed = JSON.parse(row.op) as CloudOp;
+              if (failed.kind === 'job' && failed.data?.reportToken) skipped.add(`report/${String(failed.data.reportToken)}`);
+              continue;
+            }
+            return Math.max(await remaining(), 1);
           }
         }
       }
-      const r = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM biz_outbox');
-      return r?.c ?? 0;
+      return remaining();
     })().finally(() => { flushing = null; });
   }
   return flushing;

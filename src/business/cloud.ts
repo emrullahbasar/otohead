@@ -20,7 +20,8 @@ import {
   EmailAuthProvider, reauthenticateWithCredential, deleteUser,
 } from 'firebase/auth';
 import {
-  initializeFirestore, Firestore, doc, setDoc, getDoc, getDocs, deleteDoc, collection, serverTimestamp,
+  initializeFirestore, Firestore, DocumentReference, doc, setDoc, getDoc, getDocs, deleteDoc, collection,
+  query, where, serverTimestamp,
 } from 'firebase/firestore';
 import { getStorage, FirebaseStorage, ref, uploadBytes, getDownloadURL, listAll, deleteObject } from 'firebase/storage';
 import { getConfig, setConfig, deleteConfig, getClientId, getDB } from '../services/database';
@@ -145,6 +146,23 @@ export async function signOut() { init(); await fbSignOut(auth); }
 
 export async function resetPassword(email: string) { init(); await sendPasswordResetEmail(auth, email.trim()); }
 
+// Hesap silme sırasında YALNIZCA şu hatalar yutulabilir: eski kurallarda (henüz
+// yayınlanmamış yeni kurallar) var olmayan bir belgeyi/klasörü silmek ya da
+// listelemek "izin reddedildi" döner. Ağ hatası gibi diğer her şey hesap silmeyi
+// DURDURUR — yoksa halka açık rapor ve fotoğraflar hesap gittikten sonra bile
+// (artık silinemeyecekleri için) sonsuza dek açık kalırdı.
+const isIgnorable = (e: unknown) => {
+  const c = (e as { code?: string })?.code ?? '';
+  return c === 'permission-denied' || c === 'storage/unauthorized' || c === 'storage/object-not-found';
+};
+
+// Klasörü ve altındaki her şeyi siler (iş belgesi artık olmayan yetim dosyalar dahil).
+async function deleteFolder(path: string): Promise<void> {
+  const res = await listAll(ref(storage, path));
+  for (const item of res.items) await deleteObject(item);
+  for (const sub of res.prefixes) await deleteFolder(sub.fullPath);
+}
+
 // Hesabı ve buluttaki tüm işletme verisini kalıcı olarak siler (App Store
 // 5.1.1(v) ve KVKK silme hakkı). Sıra önemli: önce yeniden kimlik doğrulama
 // (Firebase silme için yakın tarihli giriş ister), sonra veriler, en son hesap.
@@ -155,17 +173,40 @@ export async function deleteAccount(password: string): Promise<void> {
   if (!u || !u.email) throw new Error('not-signed-in');
   await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
   const uid = u.uid;
+
   const jobs = await getDocs(collection(db, 'businesses', uid, 'jobs'));
-  for (const j of jobs.docs) {
-    const token = j.data().reportToken as string | undefined;
-    // Gönderilmemiş işin raporu yoktur; olmayan belgeyi silmek kurallarca reddedilir.
-    if (token) await deleteDoc(doc(db, 'reports', token)).catch(() => {});
-    await pruneFolder(`businesses/${uid}/jobs/${j.id}`, new Set()).catch(() => {});
-    await deleteDoc(j.ref);
+
+  // 1) Müşterilere açık raporlar. Sahibi olduğu TÜM raporlar bulunur (iş kaydı
+  //    silinmiş ya da hiç eşitlenmemiş olsa bile). Kurallar henüz güncellenmediyse
+  //    (listeleme reddedilir) iş kayıtlarındaki bağlantı kimliklerine düşülür.
+  let reports: DocumentReference[];
+  try {
+    reports = (await getDocs(query(collection(db, 'reports'), where('owner', '==', uid)))).docs.map(d => d.ref);
+  } catch (e) {
+    if (!isIgnorable(e)) throw e;
+    reports = jobs.docs
+      .map(j => j.data().reportToken as string | undefined)
+      .filter((t): t is string => !!t)
+      .map(t => doc(db, 'reports', t));
   }
+  for (const r of reports) {
+    try { await deleteDoc(r); } catch (e) { if (!isIgnorable(e)) throw e; }
+  }
+
+  // 2) Fotoğraflar ve logo (Storage). Üst klasörden tek seferde; kurallar eski ise
+  //    iş belgelerinden bilinen klasörlere düşülür.
+  try {
+    await deleteFolder(`businesses/${uid}`);
+  } catch (e) {
+    if (!isIgnorable(e)) throw e;
+    for (const j of jobs.docs) await deleteFolder(`businesses/${uid}/jobs/${j.id}`).catch(x => { if (!isIgnorable(x)) throw x; });
+    await deleteObject(ref(storage, `businesses/${uid}/logo.jpg`)).catch(x => { if (!isIgnorable(x)) throw x; });
+  }
+
+  // 3) Belgeler: işler, araçlar, işletme kaydı. En son hesabın kendisi.
+  for (const j of jobs.docs) await deleteDoc(j.ref);
   const vehicles = await getDocs(collection(db, 'businesses', uid, 'vehicles'));
   for (const v of vehicles.docs) await deleteDoc(v.ref);
-  await deleteObject(ref(storage, `businesses/${uid}/logo.jpg`)).catch(() => {});
   await deleteDoc(bizRef(uid));
   await deleteUser(u);
 }

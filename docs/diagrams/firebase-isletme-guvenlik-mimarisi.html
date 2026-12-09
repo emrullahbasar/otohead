@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OtoHead İşletme · Güvenlik mimarisi</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 960px; display: block; }
+    .cards { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 1rem; margin-top: 1.5rem; }
+    .card { background: #fff; border: 1px solid rgba(45,49,66,0.12); border-radius: 6px; padding: 1rem 1.1rem; }
+    .card-eyebrow { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.16em; color: var(--color-muted); margin-bottom: 0.25rem; }
+    .card h2 { font-family: var(--font-serif); font-weight: 400; font-size: 1.15rem; margin-bottom: 0.5rem; }
+    .card ul { list-style: none; font-size: 0.8rem; line-height: 1.45; color: var(--color-muted); }
+    .card li { padding-left: 0.9rem; position: relative; margin-bottom: 0.25rem; }
+    .card li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 1px; background: rgba(45,49,66,0.35); }
+    @media (max-width: 860px) { .cards { grid-template-columns: 1fr; } }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Güvenli yol · Mimari · OtoHead İşletme</p>
+    <h1>İşletme modu: kimin neye erişebildiği</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 624" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="firebase-guvenli-yol-title firebase-guvenli-yol-desc">
+      <title id="firebase-guvenli-yol-title">İşletme modu: kimin neye erişebildiği</title>
+      <desc id="firebase-guvenli-yol-desc">İşletme uygulaması, müşteri tarayıcısı ve kötü niyetli bir istemcinin Firebase güvenlik kurallarına nasıl eriştiğini; izinli yolların kurallardan geçip Firestore ve Storage'a ulaştığını, engellenen yolların kuralda durduğunu gösteren mimari diyagram.</desc>
+      <defs>
+      <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/></pattern>
+      <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+      <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+      <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+      <rect x="24" y="172" width="208" height="116" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <rect x="40" y="176" width="112" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="96.0" y="185" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">CİHAZ · GÜVENİLMEZ</text>
+      <rect x="304" y="56" width="376" height="480" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <rect x="320" y="60" width="144" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="392.0" y="69" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">FIREBASE · OTOHEAD-39E51</text>
+      <rect x="768" y="172" width="208" height="116" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <rect x="784" y="176" width="88" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="828.0" y="185" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">HALKA AÇIK WEB</text>
+      <path d="M 192,208 V 128 Q 192,120 200,120 H 408" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="492" y1="152" x2="492" y2="200" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+      <line x1="216" y1="240" x2="320" y2="240" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+      <line x1="784" y1="240" x2="664" y2="240" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="400" y1="376" x2="400" y2="448" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="584" y1="376" x2="584" y2="448" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="872" y1="336" x2="872" y2="276" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <line x1="216" y1="328" x2="306" y2="328" stroke="#2d3142" stroke-width="1.2" stroke-dasharray="4,3"/>
+      <line x1="308" y1="320" x2="308" y2="336" stroke="#2d3142" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="216" y1="352" x2="306" y2="352" stroke="#2d3142" stroke-width="1.2" stroke-dasharray="4,3"/>
+      <line x1="308" y1="344" x2="308" y2="360" stroke="#2d3142" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="228" y="220" width="80" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="268" y="229" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">YAZ · SAHİBİ</text>
+      <rect x="210" y="100" width="84" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="252" y="109" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">E-POSTA GİRİŞ</text>
+      <rect x="502" y="170" width="48" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="526" y="179" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">KİMLİK</text>
+      <rect x="698" y="220" width="72" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="734" y="229" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GET · TOKEN</text>
+      <rect x="410" y="406" width="72" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="446" y="415" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DOĞRULANMIŞ</text>
+      <rect x="594" y="406" width="72" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="630" y="415" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TÜR · BOYUT</text>
+      <rect x="872" y="300" width="80" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="912" y="309" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GET /R/TOKEN</text>
+      <rect x="225" y="308" width="72" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="261" y="317" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">BAŞKA HESAP</text>
+      <rect x="215" y="360" width="92" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="261" y="369" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DIŞ URL · ALAN</text>
+      <rect x="40" y="208" width="176" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="40" y="208" width="176" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="48" y="216" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="64" y="225" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">APP</text>
+      <text x="128" y="244" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">İşletme uygulaması</text>
+      <text x="128" y="260" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">SQLite · giden kutusu</text>
+      <rect x="408" y="88" width="168" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="408" y="88" width="168" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="416" y="96" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="434" y="105" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">AUTH</text>
+      <text x="492" y="124" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Firebase Auth</text>
+      <text x="492" y="140" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">yalnızca e-posta/şifre</text>
+      <rect x="320" y="200" width="344" height="176" rx="6" fill="#f5f5f5"/>
+      <rect x="320" y="200" width="344" height="176" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <rect x="328" y="208" width="36" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+      <text x="346" y="217" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">KAPI</text>
+      <text x="492" y="236" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Güvenlik kuralları</text>
+      <text x="492" y="252" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">firestore.rules · storage.rules</text>
+      <text x="492" y="266" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">oturum: yalnızca e-posta/şifre</text>
+      <text x="492" y="280" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">yazan = sahibi (owner == uid)</text>
+      <text x="492" y="294" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">alan · tip · uzunluk sınırlı</text>
+      <text x="492" y="308" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">foto/logo: yalnızca bu proje Storage'ı</text>
+      <text x="492" y="322" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">rapor: tek belge okunur, listelenemez</text>
+      <rect x="320" y="448" width="160" height="72" rx="6" fill="#f5f5f5"/>
+      <rect x="320" y="448" width="160" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="328" y="456" width="24" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+      <text x="340" y="465" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+      <text x="400" y="482" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Firestore</text>
+      <text x="400" y="498" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">businesses/{uid}</text>
+      <text x="400" y="512" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">reports/{token}</text>
+      <rect x="504" y="448" width="160" height="72" rx="6" fill="#f5f5f5"/>
+      <rect x="504" y="448" width="160" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="512" y="456" width="36" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+      <text x="530" y="465" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DEPO</text>
+      <text x="584" y="482" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Storage</text>
+      <text x="584" y="498" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">businesses/{uid}/…</text>
+      <text x="584" y="512" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">foto · logo (&lt; 8 MB)</text>
+      <rect x="784" y="204" width="176" height="72" rx="6" fill="#f5f5f5"/>
+      <rect x="784" y="204" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="792" y="212" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="808" y="221" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WEB</text>
+      <text x="872" y="236" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Rapor sayfası</text>
+      <text x="872" y="252" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">otohead.com.tr/r/…</text>
+      <text x="872" y="266" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CSP · textContent</text>
+      <rect x="784" y="336" width="176" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="784" y="336" width="176" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <rect x="792" y="344" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+      <text x="808" y="353" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+      <text x="872" y="372" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Müşteri</text>
+      <text x="872" y="388" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">bağlantıyı bilen tarayıcı</text>
+      <rect x="40" y="304" width="176" height="72" rx="6" fill="#f5f5f5"/>
+      <rect x="40" y="304" width="176" height="72" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <rect x="48" y="312" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+      <text x="64" y="321" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+      <text x="128" y="336" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Kötü niyetli istemci</text>
+      <text x="128" y="352" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">başka hesap · anonim</text>
+      <text x="128" y="366" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">betik (web anahtarı açık)</text>
+      <text x="968" y="472" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif" text-anchor="end">Abonelik yalnızca uygulamada denetlenir</text>
+      <path d="M 712,468 Q 692,420 664,352" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+      <circle cx="664" cy="352" r="2" fill="#2d3142"/>
+      <text x="40" y="472" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', 'Noto Serif', serif">App Check yok</text>
+      <path d="M 120,448 Q 200,424 336,376" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+      <circle cx="336" cy="376" r="2" fill="#2d3142"/>
+      <line x1="24" y1="560" x2="976" y2="560" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <text x="24" y="576" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">GÖSTERGE</text>
+      <rect x="24" y="592" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <text x="44" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Tek ayrıcalıklı kapı</text>
+      <rect x="152" y="592" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <text x="172" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Servis / sayfa</text>
+      <rect x="256" y="592" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <text x="276" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Veri deposu</text>
+      <rect x="348" y="592" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <text x="368" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Dış aktör</text>
+      <line x1="436" y1="597" x2="460" y2="597" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+      <text x="468" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">İzinli yazma</text>
+      <line x1="552" y1="597" x2="576" y2="597" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <text x="584" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">HTTP isteği</text>
+      <line x1="660" y1="597" x2="684" y2="597" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+      <text x="692" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Kimlik / iç akış</text>
+      <line x1="780" y1="597" x2="802" y2="597" stroke="#2d3142" stroke-width="1.2" stroke-dasharray="4,3"/>
+      <line x1="804" y1="591" x2="804" y2="603" stroke="#2d3142" stroke-width="2.4" stroke-linecap="round"/>
+      <text x="814" y="600" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Engellenen yol (kapıda durur)</text>
+      </svg>
+    </div>
+
+    <div class="cards"><div class="card" style=""><p class="card-eyebrow">KAPATILDI</p><h2>Bu PR ile</h2><ul><li>Rapor alanları tip ve uzunlukla sınırlı</li><li>Foto/logo yalnızca bu projenin Storage'ına işaret eder</li><li>Hesap silme tüm rapor ve fotoğrafları kaldırır</li><li>Kalıcı hata senkron kuyruğunu tıkamaz</li><li>CSP: script-src 'self', görseller yalnızca proje bucket'ı</li></ul></div><div class="card" style=""><p class="card-eyebrow">AÇIK KALAN</p><h2>ADR 0001</h2><ul><li>Abonelik kontrolü yalnızca istemcide</li><li>App Check yok</li><li>Rapor liste öğeleri kuralda doğrulanamaz (ifade bütçesi)</li></ul></div><div class="card" style=""><p class="card-eyebrow">KONSOLDA</p><h2>Yayın listesi</h2><ul><li>Önce kurallar, sonra istemci</li><li>API anahtarı kısıtlaması · bütçe uyarısı</li><li>Parola politikası · kullanılmayan sağlayıcıları kapat</li></ul></div></div>
+  </div>
+</body>
+</html>

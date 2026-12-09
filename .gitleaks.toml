@@ -1,0 +1,20 @@
+# gitleaks yapılandırması (CI: .github/workflows/security.yml → secret-scan).
+#
+# Varsayılan kural setini olduğu gibi kullanır; yalnızca AŞAĞIDAKİ TEK, bilinçli
+# istisna eklenir.
+title = "OtoHead gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Firebase WEB API anahtarı (otohead-39e51) — tasarım gereği herkese açıktır"
+# Bu bir Firebase "web API anahtarı"dır: tarayıcıda çalışan her Firebase uygulamasının
+# kaynağında zaten görünür (web/public/js/r.js, hesap.js) ve bir sır DEĞİLDİR. Erişimi
+# anahtar değil, firestore.rules / storage.rules ve Google Cloud Console'daki
+# "API kısıtlamaları" (HTTP yönlendiren: otohead.com.tr/* + yalnızca gerekli API'ler)
+# sınırlar. Yalnızca bu tam dize istisnadır; başka hiçbir AIza… anahtarı muaf DEĞİLDİR.
+#
+# Not: satır içi "gitleaks:allow" yeterli olmazdı — anahtarı ilk getiren geçmiş
+# commit'ler (57231ec, 0fc3c9b) o işaret olmadan taranır.
+regexes = ['''AIzaSyCZfXw26QYD3narzLE3SdexC521TswlldE''']
