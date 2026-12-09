@@ -4,8 +4,8 @@
 //   • işletme modu ücretsiz (abonelik istenmez, kilit/şerit görünmez).
 // Açılış günü: PAYMENTS_ENABLED / ADS_ENABLED = true + mağaza ürünleri,
 // RevenueCat ve AdMob anahtarları, yeni derleme.
-export const PAYMENTS_ENABLED = false;
-export const ADS_ENABLED = false;
+export const PAYMENTS_ENABLED = true;
+export const ADS_ENABLED = true;
 
 // Ücretsiz bireysel sınırlar (Pro'da sınır yok).
 export const FREE_CAR_LIMIT = 1;            // + açılış günü kayıtlı olan araçlar korunur

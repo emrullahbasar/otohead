@@ -1,9 +1,12 @@
-// AdMob yerel modülüne giden tek kapı. Paket BİLEREK henüz kurulu değil
-// (bkz. docs/ODEME-ACILIS.md); bu yüzden şimdilik boş.
-//
-// AÇILIŞ GÜNÜ bu dosyanın içeriğini şu tek satırla değiştirin:
-//   export default require('react-native-google-mobile-ads');
-// (Kurulu olmayan bir paketi require etmek, try/catch içinde bile olsa Metro
-// paketlemesini bozduğu için doğrudan ads.ts içinde yapılmıyor.)
-const adsNative: unknown = null;
+// AdMob yerel modülüne giden tek kapı (react-native-google-mobile-ads).
+// Reklamın gösterilip gösterilmeyeceğine burada değil, ads.ts karar verir
+// (ADS_ENABLED kapalıyken modül yüklü olsa da hiçbir reklam istenmez).
+// Yerel modül derlemede yoksa (ör. eski bir geliştirme derlemesi) require
+// hata fırlatır; o durumda null döner ve reklamlar sessizce kapalı kalır.
+let adsNative: unknown = null;
+try {
+  adsNative = require('react-native-google-mobile-ads');
+} catch {
+  adsNative = null;
+}
 export default adsNative;

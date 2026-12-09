@@ -12,7 +12,7 @@ export default {
     slug: 'otohead',
     // Ayrı şema: iki uygulama aynı telefondayken linkler doğru olana gitsin.
     scheme: IS_DEV ? 'otohead-dev' : 'otohead',
-    version: '1.0.0',
+    version: '1.0.1',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
@@ -57,6 +57,7 @@ export default {
       favicon: './assets/favicon.png',
     },
     plugins: [
+      './plugins/withOptionalCamera',
       '@react-native-community/datetimepicker',
       'expo-sqlite',
       'expo-notifications',
@@ -78,6 +79,19 @@ export default {
           cameraPermission: 'Yakıt fişini ve araç plakasını okumak, servis fotoğrafı çekmek için kamera kullanılır.',
           microphonePermission: false,
           photosPermission: 'Yakıt fişi, servis fotoğrafı veya işletme logosu seçmek için galeri kullanılır.',
+        },
+      ],
+      // AdMob (react-native-google-mobile-ads@16.3.4 — 17.x RN 0.81 ile, 16.4+ (Ads SDK 25.4) Kotlin 2.1 ile derlenmiyor).
+      // Reklam gösterimi src/config/monetization.ts > ADS_ENABLED ile açılır;
+      // rıza (UMP) alınmadan SDK başlatılmaz, ölçüm de rızaya kadar bekler.
+      [
+        'react-native-google-mobile-ads',
+        {
+          androidAppId: 'ca-app-pub-4015398746296658~1421699667',
+          iosAppId: 'ca-app-pub-4015398746296658~2072757154',
+          delayAppMeasurementInit: true,
+          userTrackingUsageDescription: 'Bu izin, size daha ilgili reklamlar göstermek için kullanılır. İzin vermeseniz de uygulamanın tüm özellikleri çalışır.',
+          skAdNetworkItems: ['cstr6suwn9.skadnetwork'],
         },
       ],
       [
