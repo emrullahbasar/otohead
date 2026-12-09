@@ -1,6 +1,6 @@
 // OtoHead Firestore kuralları — Firestore emülatöründe gerçek kurallar motoruyla test.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes, deleteObject, listAll } from 'firebase/storage';
 import fs from 'node:fs';
 
@@ -25,7 +25,11 @@ const report = owner => ({
   v: 1, owner,
   biz: { name: 'Usta Mehmet Oto', phone: '0532 123 45 67', address: 'Ostim Ankara', thankYou: 'Teşekkürler' },
   vehicle: { plate: '06ABC123', brand: 'Fiat', model: 'Egea' },
-  job: { date: '2026-11-30', km: 85000, operations: [{ title: 'Fren balatası' }], warranty: null, nextService: null, photoCount: 1 },
+  job: {
+    date: '2026-11-30', km: 85000, operations: [{ title: 'Fren balatası' }],
+    costMode: 'split', laborCost: 1500, partsCost: null, totalCost: null, note: null,
+    warranty: null, nextService: null, inspection: null, photos: [],
+  },
 });
 const vehicle = id => ({ id, plate: '06ABC123', brand: 'Fiat', model: 'Egea', customerName: 'Ali', customerPhone: '05321234567', createdAt: 'x' });
 const job = (id, vehicleId) => ({ id, vehicleId, date: '2026-11-30', operations: [{ title: 'Yağ' }], photos: [] });
@@ -106,6 +110,78 @@ await t('resim olmayan dosya YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'),
 await t('8 MB üstü dosya YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'), 'businesses/A/jobs/j1/buyuk.jpg'), new Uint8Array(8 * 1024 * 1024 + 10), jpg)));
 await t('izinsiz yola YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'), 'public/x.jpg'), IMG, jpg)));
 await t('sahibi fotoğrafını siler', assertSucceeds(deleteObject(ref(pwS('A'), 'businesses/A/jobs/j1/foto-1.jpg'))));
+
+
+console.log('\n— Sertleştirme: rapor içeriği (halka açık yüzey)');
+const FB = 'https://firebasestorage.googleapis.com/v0/b/otohead-39e51.firebasestorage.app/o/';
+const photoUrl = i => FB + encodeURIComponent(`businesses/A/jobs/j1/foto-${i}.jpg`) + '?alt=media&token=t-' + i;
+const rep = (patch = {}, jobPatch = {}, vehPatch = {}) => {
+  const b = report('A');
+  return { ...b, ...patch, job: { ...b.job, ...jobPatch }, vehicle: { ...b.vehicle, ...vehPatch } };
+};
+let n = 100;
+const tok = () => (n++).toString(16).padStart(40, '0');
+
+// Meşru yükler REDDEDİLMEMELİ (canlıdaki istemci bunları gönderir; reddedilirse sync kuyruğu tıkanır).
+const fullJob = {
+  date: '2026-11-30', km: 85000,
+  operations: Array.from({ length: 30 }, () => ({ title: 'T'.repeat(80), part: 'P'.repeat(80) })),
+  costMode: 'split', laborCost: 1500, partsCost: 3000, totalCost: null, note: 'n'.repeat(400),
+  warranty: { description: 'w'.repeat(100), months: 12, km: 20000, endDate: '2027-11-30', endKm: 105000 },
+  nextService: { date: '2027-05-30', km: 95000 },
+  inspection: Array.from({ length: 40 }, (_, i) => ({ label: 'L'.repeat(60), status: i % 2 ? 'watch' : 'urgent', note: 'x'.repeat(120), withinKm: 5000, dueKm: 90000, byDate: '2027-01-01' })),
+  photos: Array.from({ length: 6 }, (_, i) => photoUrl(i)),
+};
+await t('MEŞRU: en büyük gerçek rapor (30 işlem, 40 kontrol, 6 foto) kabul edilir',
+  assertSucceeds(setDoc(doc(pw('A'), 'reports/' + tok()), rep({ biz: { name: 'x'.repeat(60), phone: '0532 123 45 67 89', address: 'a'.repeat(160), thankYou: 't'.repeat(200), logoUrl: photoUrl(0) } }, fullJob, { brand: 'b'.repeat(30), model: 'm'.repeat(40) }))));
+await t('MEŞRU: totalCost kipinde, boş işlem alanlarıyla rapor kabul edilir',
+  assertSucceeds(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { costMode: 'total', laborCost: null, partsCost: null, totalCost: 4500, operations: [{ title: 'Yağ', part: null }] }))));
+
+// SALDIRI: halka açık rapor sayfasına (güvenilen alan adı) içerik/izleme enjeksiyonu.
+await t('SALDIRI: fotoğraf alanına rastgele harici URL KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: ['https://kotu-site.example/izleme.png'] }))));
+await t('SALDIRI: fotoğraf olarak BAŞKA projenin Storage bağlantısı KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: ['https://firebasestorage.googleapis.com/v0/b/baska-proje.firebasestorage.app/o/x.jpg'] }))));
+await t('SALDIRI: fotoğraf listesine javascript: şeması KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: ['javascript:alert(1)'] }))));
+await t('SALDIRI: fotoğraf listesine metin olmayan öğe KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: [{ a: 1 }] }))));
+await t('SALDIRI: fotoğraf URL\'sinde ayraç (|) ile ikinci adres GİZLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { photos: [photoUrl(1) + '|https://kotu-site.example/x'] }))));
+await t('SALDIRI: job içine bilinmeyen (büyük) alan EKLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { depo: 'x'.repeat(200000) }))));
+await t('SALDIRI: aşırı uzun usta notu REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { note: 'x'.repeat(5000) }))));
+await t('SALDIRI: 31 işlem REDDEDİLİR (liste sayı sınırı)', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { operations: Array(31).fill({ title: 'Yağ' }) }))));
+await t('SALDIRI: işlem listesi liste değilse REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { operations: 'x'.repeat(5000) }))));
+// NOT: liste ÖĞELERİNİN içeriği kuralda doğrulanmaz (1000 ifade bütçesi, bkz. firestore.rules#listOk).
+await t('SALDIRI: araç markası aşırı uzun REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, {}, { brand: 'x'.repeat(100000) }))));
+await t('SALDIRI: geçersiz costMode REDDEDİLİR', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { costMode: '<img src=x>' }))));
+await t('SALDIRI: sayısal alana metin KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { laborCost: 'çok pahalı' }))));
+await t('SALDIRI: garanti nesnesine bilinmeyen alan EKLENEMEZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { warranty: { description: 'x', durum: 'y' } }))));
+await t('SALDIRI: tarih alanına uzun metin KONAMAZ', assertFails(setDoc(doc(pw('A'), 'reports/' + tok()), rep({}, { date: 'x'.repeat(5000) }))));
+
+console.log('\n— Sertleştirme: rapor yaşam döngüsü (hesap silme sonrası yetim rapor olmasın)');
+const OWN1 = tok(), OWN2 = tok();
+await t('hazırlık: A iki rapor yayınlar', assertSucceeds(Promise.all([
+  setDoc(doc(pw('A'), 'reports/' + OWN1), report('A')), setDoc(doc(pw('A'), 'reports/' + OWN2), report('A')),
+])));
+await t('A, kendi raporlarını owner süzgeciyle LİSTELEYEBİLİR (hesap silmede temizlik için)',
+  assertSucceeds(getDocs(query(collection(pw('A'), 'reports'), where('owner', '==', 'A')))));
+await t("B, A'nın raporlarını owner==A süzgeciyle LİSTELEYEMEZ", assertFails(getDocs(query(collection(pw('B'), 'reports'), where('owner', '==', 'A')))));
+await t('girişsiz kullanıcı owner süzgeciyle de LİSTELEYEMEZ', assertFails(getDocs(query(collection(guest(), 'reports'), where('owner', '==', 'A')))));
+await t('anonim kullanıcı owner süzgeciyle de LİSTELEYEMEZ', assertFails(getDocs(query(collection(anon('A'), 'reports'), where('owner', '==', 'A')))));
+await t('süzgeçsiz rapor listesi REDDEDİLİR (sahibi için bile)', assertFails(getDocs(collection(pw('A'), 'reports'))));
+await t('olmayan raporu silmek (tekrarlı silme) HATA vermez — aksi halde sync kuyruğu sonsuza dek tıkanır', assertSucceeds(deleteDoc(doc(pw('A'), 'reports/' + tok()))));
+await t('girişsiz kullanıcı olmayan raporu da SİLEMEZ', assertFails(deleteDoc(doc(guest(), 'reports/' + tok()))));
+await t("B, A'nın raporunu hâlâ SİLEMEZ", assertFails(deleteDoc(doc(pw('B'), 'reports/' + OWN1))));
+
+console.log('\n— Sertleştirme: Storage hesap silme');
+await t('hazırlık: A iki iş klasörüne dosya yükler', assertSucceeds(Promise.all([
+  uploadBytes(ref(pwS('A'), 'businesses/A/jobs/jx/a.jpg'), IMG, jpg), uploadBytes(ref(pwS('A'), 'businesses/A/jobs/jy/b.jpg'), IMG, jpg),
+])));
+await t('A, tüm iş klasörlerini üst klasörden LİSTELEYEBİLİR (hesap silmede yetim dosya kalmasın)', assertSucceeds(listAll(ref(pwS('A'), 'businesses/A/jobs'))));
+await t('A, kendi kök klasörünü LİSTELEYEBİLİR', assertSucceeds(listAll(ref(pwS('A'), 'businesses/A'))));
+await t("B, A'nın üst klasörünü LİSTELEYEMEZ", assertFails(listAll(ref(pwS('B'), 'businesses/A/jobs'))));
+await t("B, A'nın kök klasörünü LİSTELEYEMEZ", assertFails(listAll(ref(pwS('B'), 'businesses/A'))));
+await t('girişsiz kullanıcı kök klasörü LİSTELEYEMEZ', assertFails(listAll(ref(guestS(), 'businesses/A'))));
+await t('A yetim dosyayı siler', assertSucceeds(deleteObject(ref(pwS('A'), 'businesses/A/jobs/jy/b.jpg'))));
+await t('YAZMA hâlâ dar: kök klasöre rastgele dosya YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'), 'businesses/A/rastgele.jpg'), IMG, jpg)));
+await t('YAZMA hâlâ dar: derin yola dosya YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'), 'businesses/A/jobs/jx/alt/klasor/x.jpg'), IMG, jpg)));
+await t('YAZMA hâlâ dar: izinsiz dosya adı (boşluk/uzantı) YÜKLENEMEZ', assertFails(uploadBytes(ref(pwS('A'), 'businesses/A/jobs/jx/ k.jpg'), IMG, jpg)));
 
 console.log('\n— Diğer');
 await t('bilinmeyen koleksiyon OKUNAMAZ', assertFails(getDoc(doc(pw('A'), 'other/x'))));

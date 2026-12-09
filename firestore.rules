@@ -1,8 +1,19 @@
 rules_version = '2';
 
 // OtoHead — Firestore güvenlik kuralları.
-// Firebase konsolu > Firestore Database > Rules sekmesine yapıştırıp "Publish".
-// Değiştirmeden önce testleri çalıştırın (Firestore emülatörü ile).
+// Firebase konsolu > Firestore Database > Rules sekmesine yapıştırıp "Publish"
+// (ya da `firebase deploy --only firestore:rules`).
+// Değiştirmeden önce testleri çalıştırın: cd firebase-tests && npm test
+//
+// Tasarım ilkesi:
+//   • Halka açık yüzey (reports/{token}) KATI doğrulanır: her alan, tip ve uzunluk.
+//     Bu sayfa güvenilen alan adında (otohead.com.tr/r/…) herkese gösterilir.
+//   • Özel yüzey (businesses/{uid}/…) yalnızca sahibine açıktır; alan listesi
+//     bilerek gevşek bırakıldı — istemci yeni bir alan eklediğinde kural
+//     güncellenmediği için senkronizasyonun tıkanmaması için.
+//   • Kurallar, canlıdaki istemcinin gönderdiği HİÇBİR meşru yükü reddetmemelidir
+//     (src/business/sync.ts#reportPayload). Reddedilen bir yazma giden kutusunda
+//     kalır ve kuyruğu bekletir. Sınırlar istemci sınırlarının (maxLength) ÜSTÜNDEDİR.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -17,6 +28,9 @@ service cloud.firestore {
     function isOwner(uid) { return isBusinessUser() && request.auth.uid == uid; }
 
     function smallStr(v, max) { return v is string && v.size() <= max; }
+    // Alan yoksa ya da null ise geçerli; varsa metin ve sınırlı uzunlukta.
+    function strOrNull(m, k, max) { return !(k in m) || m[k] == null || smallStr(m[k], max); }
+    function numOrNull(m, k) { return !(k in m) || m[k] == null || m[k] is number; }
 
     // ── İşletmenin kendi verisi: yalnızca hesabın sahibi ──────────────────
     match /businesses/{uid} {
@@ -44,36 +58,90 @@ service cloud.firestore {
     // ── Müşteriye giden rapor ──────────────────────────────────────────────
     // Linki bilen OKUR (tek belge); kimse listeleyemez. Yalnızca raporu
     // oluşturan işletme yazar/siler. Kimlik tahmin edilemez uzunlukta (40 hex).
-    // Yalnızca bu projenin Storage'ından indirme bağlantısı (başka siteye bağlantı konamaz).
+
+    // Yalnızca bu projenin Storage'ından indirme bağlantısı (başka siteye/projeye
+    // bağlantı konamaz). Desen join ile birleştirilmiş listede de kullanılır;
+    // [^|] sınırı, tek öğeye ayraçla ikinci bir adres gizlenmesini engeller.
+    function storageRe() {
+      return 'https://firebasestorage[.]googleapis[.]com/v0/b/otohead-39e51[.]firebasestorage[.]app/o/[^|]{1,900}';
+    }
     function storageUrl(u) {
-      return u is string && u.size() <= 1000
-        && u.matches('^https://firebasestorage[.]googleapis[.]com/v0/b/otohead-39e51[.]firebasestorage[.]app/o/.*');
+      return u is string && u.size() <= 1000 && u.matches('^' + storageRe() + '$');
+    }
+    // En çok 6 fotoğraf; HER öğe projenin Storage bağlantısı olmalı.
+    function photosOk(p) {
+      return p is list && p.size() <= 6
+        && (p.size() == 0 || p.join('|').matches('^' + storageRe() + '(\\|' + storageRe() + ')*$'));
+    }
+
+    // LİSTE ÖĞELERİNİN içeriği (işlem başlığı, kontrol notu…) burada doğrulanmaz:
+    // Firestore kuralları istek başına en çok 1000 ifade değerlendirir; 30 işlem ve
+    // 40 kontrol maddesini tek tek doğrulamak bu bütçeyi aşar ve MEŞRU raporları da
+    // reddeder (denendi: 2 maddelik gerçek bir rapor bile). Bu yüzden yalnızca
+    // öğe SAYISI sınırlanır; her öğenin boyutu Firestore'un 1 MiB belge sınırıyla,
+    // gösterimi ise rapor sayfasının textContent + durum süzgeciyle (web/public/js/r.js)
+    // sınırlıdır. Kalıcı çözüm: sunucu tarafı doğrulama
+    // (bkz. docs/adr/0001-isletme-yetkisi-ve-dogrulama-sunucuda.md).
+    function listOk(l, max) { return l is list && l.size() <= max; }
+
+    function warrantyOk(w) {
+      return w == null
+        || (w is map && w.keys().hasOnly(['description', 'months', 'km', 'endDate', 'endKm'])
+            && smallStr(w.get('description', ''), 200)
+            && numOrNull(w, 'months') && numOrNull(w, 'km') && strOrNull(w, 'endDate', 10) && numOrNull(w, 'endKm'));
+    }
+    function nextServiceOk(n) {
+      return n == null
+        || (n is map && n.keys().hasOnly(['date', 'km']) && strOrNull(n, 'date', 10) && numOrNull(n, 'km'));
+    }
+
+    // İş: bilinen alanlar dışında hiçbir şey; her alan tipli ve sınırlı.
+    function jobOk(j) {
+      return j is map
+        && j.keys().hasOnly(['date', 'km', 'operations', 'costMode', 'laborCost', 'partsCost', 'totalCost',
+                             'note', 'warranty', 'nextService', 'inspection', 'photos'])
+        && smallStr(j.get('date', ''), 10)
+        && numOrNull(j, 'km') && numOrNull(j, 'laborCost') && numOrNull(j, 'partsCost') && numOrNull(j, 'totalCost')
+        && (!('costMode' in j) || j.costMode in ['split', 'total'])
+        && strOrNull(j, 'note', 1000)
+        && listOk(j.get('operations', null), 30)
+        && warrantyOk(j.get('warranty', null))
+        && nextServiceOk(j.get('nextService', null))
+        && (!('inspection' in j) || j.inspection == null || listOk(j.inspection, 40))
+        && (!('photos' in j) || photosOk(j.photos));
     }
 
     function validReport(d) {
       return d.keys().hasOnly(['v', 'biz', 'vehicle', 'job', 'owner', 'updatedAt'])
         && d.owner == request.auth.uid
+        && (!('v' in d) || d.v is number)
+        && (!('updatedAt' in d) || d.updatedAt is timestamp)
         && d.biz is map && d.biz.keys().hasOnly(['name', 'phone', 'address', 'thankYou', 'logoUrl'])
         && (!('logoUrl' in d.biz) || storageUrl(d.biz.logoUrl))
         && smallStr(d.biz.name, 60) && smallStr(d.biz.phone, 20)
         && smallStr(d.biz.address, 160) && smallStr(d.biz.thankYou, 200)
         && d.vehicle is map && d.vehicle.keys().hasOnly(['plate', 'brand', 'model'])
         && smallStr(d.vehicle.plate, 12)
-        && d.job is map && d.job.operations is list && d.job.operations.size() <= 30
-        && (!('photos' in d.job) || (d.job.photos is list && d.job.photos.size() <= 6))
-        // Kontrol sonuçları: yalnızca acil/takip maddeler, en fazla 40.
-        && (!('inspection' in d.job) || d.job.inspection == null
-            || (d.job.inspection is list && d.job.inspection.size() <= 40));
+        && strOrNull(d.vehicle, 'brand', 40) && strOrNull(d.vehicle, 'model', 40)
+        && jobOk(d.job);
     }
 
     match /reports/{token} {
+      // Tek belge, yalnızca tahmin edilemez bağlantıyı bilen okur.
       allow get: if token.matches('^[0-9a-f]{32,64}$');
-      allow list: if false;
+      // Kimse genel olarak listeleyemez. İSTİSNA: işletme yalnızca KENDİ
+      // raporlarını (where owner == uid süzgeciyle) listeleyebilir — hesap
+      // silinirken hiçbir halka açık rapor yetim kalmasın diye.
+      allow list: if isBusinessUser() && resource.data.owner == request.auth.uid;
       allow create: if isBusinessUser() && token.matches('^[0-9a-f]{32,64}$')
         && validReport(request.resource.data);
       allow update: if isBusinessUser() && resource.data.owner == request.auth.uid
         && validReport(request.resource.data);
-      allow delete: if isBusinessUser() && resource.data.owner == request.auth.uid;
+      // Olmayan belgeyi silmek zararsız bir işlemdir (resource == null); buna izin
+      // verilmezse, henüz buluta hiç gitmemiş bir raporun silme isteği
+      // "izin reddedildi" ile sonsuza dek giden kutusunda takılırdı.
+      allow delete: if isBusinessUser()
+        && (resource == null || resource.data.owner == request.auth.uid);
     }
 
     // Diğer her şey kapalı (yukarıda izin verilmeyen hiçbir yol açık değildir).
