@@ -39,6 +39,7 @@ let flushing: Promise<number> | null = null;
 //    kuyruğun GERİSİNİ bloke etmemeli. Aksi halde tek bir reddedilen kayıt, o
 //    andan sonraki TÜM değişikliklerin buluta (yani yedeğe) gitmesini sonsuza dek
 //    engellerdi. Satır silinmez (veri kaybı yok), kuyrukta kalır ve sayıya dahildir.
+//    Tek istisna bağımlılık: atlanan bir iş kaydının RAPORU da bekler (aşağıda).
 export function flush(): Promise<number> {
   if (!flushing) {
     flushing = (async () => {
@@ -61,7 +62,15 @@ export function flush(): Promise<number> {
             // Gönderim sırasında aynı belge yeniden değiştiyse (ts farklı) silme.
             await db.runAsync('DELETE FROM biz_outbox WHERE key = ? AND ts = ?', [row.key, row.ts]);
           } catch (e) {
-            if (isPermanentCloudError(e)) { skipped.add(row.key); continue; }
+            if (isPermanentCloudError(e)) {
+              skipped.add(row.key);
+              // Rapor, iş kaydı gönderilirken yüklenen fotoğrafların bağlantılarını kullanır
+              // (cloud.applyOp). İş satırı atlandıysa ona bağlı rapor da bu turda beklesin;
+              // aksi halde rapor fotoğrafsız yayınlanır ve sonradan düzelmez.
+              const failed = JSON.parse(row.op) as CloudOp;
+              if (failed.kind === 'job' && failed.data?.reportToken) skipped.add(`report/${String(failed.data.reportToken)}`);
+              continue;
+            }
             return Math.max(await remaining(), 1);
           }
         }

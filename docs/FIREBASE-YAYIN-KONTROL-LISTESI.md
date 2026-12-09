@@ -11,10 +11,16 @@ sırasını hem de kodla yapılamayan, Firebase/Google Cloud konsolundaki ayarla
    - Firebase konsolu → Firestore → *Rules* → `firestore.rules` içeriğini yapıştır → *Publish*
    - Firebase konsolu → Storage → *Rules* → `storage.rules` içeriğini yapıştır → *Publish*
    - Web (rapor sayfası): `cd web && firebase deploy --only hosting`
-3. Yeni kurallar **eski istemcileri bozmaz** (kurallar, canlı istemcinin gönderdiği hiçbir
+3. **Depolama bucket adı:** kurallar, rapor sayfası ve CSP, indirme bağlantılarını
+   `https://firebasestorage.googleapis.com/v0/b/otohead-39e51.firebasestorage.app/…`
+   biçimine sabitler. Uygulama derlemesindeki (`EAS` ortam değişkenleri / `.env`)
+   `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET` **tam olarak `otohead-39e51.firebasestorage.app`**
+   olmalı. `…appspot.com` gibi başka bir ad kullanılıyorsa fotoğraflı raporlar kural tarafından
+   reddedilir. Yayından önce bunu doğrulayın.
+4. Yeni kurallar **eski istemcileri bozmaz** (kurallar, canlı istemcinin gönderdiği hiçbir
    meşru yükü reddetmez — testlerde "MEŞRU" ile işaretli). Yine de yayından sonra
    gerçek cihazdan bir rapor gönderip açarak doğrulayın.
-4. Yeni istemci sürümü eski kurallarla da çalışır (hesap silme, geri dönüş yoluyla).
+5. Yeni istemci sürümü eski kurallarla da çalışır (hesap silme, geri dönüş yoluyla).
    Yine de sıra: önce kurallar.
 
 > Geri alma: konsolda *Rules* → *Rules history* eski sürüme dönülebilir.
