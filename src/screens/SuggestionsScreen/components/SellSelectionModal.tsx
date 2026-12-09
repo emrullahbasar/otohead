@@ -42,6 +42,8 @@ const OTHER_PLACEHOLDERS: Record<string, string> = {
 };
 
 const OTHER = 'Diğer';
+// Listelerin en üstünde, kullanıcının kendi değerini yazabileceğini anlatan etiketle.
+const OTHER_LABEL = 'Diğer (kendiniz yazın)';
 
 export const SellSelectionModal = ({
   modalType, setModalType, loading,
@@ -54,8 +56,8 @@ export const SellSelectionModal = ({
   if (modalType === null) return null;
 
   const items: string[] =
-    modalType === 'brand' ? [...brands, OTHER] :
-    modalType === 'model' ? [...models, OTHER] :
+    modalType === 'brand' ? [OTHER, ...brands] :
+    modalType === 'model' ? [OTHER, ...models] :
     YEARS;
 
   const supportsOther = modalType === 'brand' || modalType === 'model';
@@ -134,7 +136,15 @@ export const SellSelectionModal = ({
                       style={({ pressed }) => [styles.modalItem, pressed && { backgroundColor: t.color.bg.muted }]}
                       onPress={() => handleSelect(item)}
                     >
-                      <Text style={styles.modalItemText}>{item}</Text>
+                      {item === OTHER ? (
+                          // Yalnız uzun "Diğer" etiketi gerekirse küçülür; Android'de bu özellik
+                          // kısa metinleri de ("Muayene" gibi) gereksiz küçültüyordu.
+                          <Text style={styles.modalItemText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                            {OTHER_LABEL}
+                          </Text>
+                        ) : (
+                          <Text style={styles.modalItemText}>{item}</Text>
+                        )}
                     </Pressable>
                   ))}
                 </ScrollView>

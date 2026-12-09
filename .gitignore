@@ -50,3 +50,6 @@ yarn-error.*
 /GoogleService-Info.plist
 *-firebase-adminsdk-*.json
 *service-account*.json
+
+# Firebase Hosting yerel önbelleği
+web/.firebase/

@@ -5,26 +5,35 @@ import {
   saveMaintenanceRecord,
   updateMaintenanceRecord,
   deleteMaintenanceRecord,
+  sortRecordsNewestFirst,
 } from '../services/storage';
 import { getErrorMessage } from '../config/errors';
+import { formatDateToString } from '../utils/dateUtils';
 import { checkKmDueForCar } from '../services/kmAlerts';
+import { maybeShowInterstitial } from '../services/ads';
 import { cancelRecordReminders } from '../notifications';
 
 export const MAINTENANCE_TYPES = [
   'Periyodik Bakım', 'Sigorta', 'Kasko', 'Muayene', 'Triger Seti',
-  'Lastik Değişimi', 'Rot Balans', 'Fren Bakımı', 'Akü Değişimi', 'Diğer',
+  'Lastik Değişimi', 'Rot Balans', 'Fren Bakımı', 'Akü Değişimi',
 ];
 
-export const YEARS = Array.from({ length: 30 }, (_, i) => (new Date().getFullYear() - i).toString());
+// 1970'e kadar: eskiden yalnızca son 30 yıl listeleniyordu, klasik/eski araç
+// (ör. 1990'ların Tofaş'ı) sahipleri araçlarını hiç ekleyemiyordu.
+const OLDEST_YEAR = 1970;
+export const YEARS = Array.from(
+  { length: new Date().getFullYear() - OLDEST_YEAR + 1 },
+  (_, i) => (new Date().getFullYear() - i).toString(),
+);
 
-const getTodayDate = () => new Date().toLocaleDateString('tr-TR');
+const getTodayDate = () => formatDateToString(new Date());
 
 export const useRecordManager = (
   selectedCar:    Car | null,
   updateCarInList:(car: Car) => void,
 ) => {
   const [showRecordForm, setShowRecordForm] = useState(false);
-  const [recordType,     setRecordType]     = useState('');
+  const [recordType,     setRecordTypeRaw]  = useState('');
   const [recordDate,     setRecordDate]     = useState(getTodayDate());
   const [recordNextDate, setRecordNextDate] = useState('');
   const [recordKm,       setRecordKm]       = useState('');
@@ -32,8 +41,15 @@ export const useRecordManager = (
   const [recordNote,     setRecordNote]     = useState('');
   const [recordPrice,    setRecordPrice]    = useState('');
 
+  // Tür değişince önceki türe girilmiş sonraki km/tarih (artık gizli alanda)
+  // yeni türün kaydına yanlışlıkla taşınmasın.
+  const setRecordType = (val: string) => {
+    if (val !== recordType) { setRecordNextKm(''); setRecordNextDate(''); }
+    setRecordTypeRaw(val);
+  };
+
   const resetForm = () => {
-    setRecordType('');
+    setRecordTypeRaw('');
     setRecordDate(getTodayDate());
     setRecordNextDate('');
     setRecordKm('');
@@ -75,11 +91,12 @@ export const useRecordManager = (
 
     try {
       await saveMaintenanceRecord(newRecord, selectedCar.id);
-      const updatedCar = { ...selectedCar, records: [newRecord, ...selectedCar.records] };
+      const updatedCar = { ...selectedCar, records: sortRecordsNewestFirst([newRecord, ...selectedCar.records]) };
       updateCarInList(updatedCar);
       resetForm();
       // Bu kayıttaki km, aynı araca ait diğer bakım hedeflerine yaklaştıysa bildir.
       await checkKmDueForCar(selectedCar.id, parseInt(newRecord.km, 10) || undefined);
+      maybeShowInterstitial();
     } catch (err) {
       Alert.alert('Hata', getErrorMessage(err));
     }
@@ -120,9 +137,9 @@ export const useRecordManager = (
       await updateMaintenanceRecord(updatedRecord);
       const updatedCar = {
         ...selectedCar,
-        records: selectedCar.records.map(r =>
+        records: sortRecordsNewestFirst(selectedCar.records.map(r =>
           r.id === updatedRecord.id ? updatedRecord : r
-        ),
+        )),
       };
       updateCarInList(updatedCar);
       await checkKmDueForCar(selectedCar.id, parseInt(updatedRecord.km, 10) || undefined);

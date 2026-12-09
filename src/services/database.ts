@@ -75,6 +75,13 @@ export const initTables = async (): Promise<void> => {
       // Kolon zaten mevcut
     }
 
+    // Migration — araçlara isteğe bağlı plaka (arama + servis raporu eşleştirme).
+    try {
+      await database.execAsync(`ALTER TABLE cars ADD COLUMN plate TEXT;`);
+    } catch {
+      // Kolon zaten mevcut
+    }
+
     // Bir bakım kaydına bağlı kurulmuş (tarih bazlı) bildirim kimlikleri —
     // kayıt düzenlenince/silinince eski hatırlatıcıları iptal edebilmek için.
     await database.execAsync(`
@@ -165,7 +172,12 @@ export const rotateClientId = async (): Promise<string> => {
   await database.runAsync(`DELETE FROM client_config WHERE key = 'clientSecret'`);
   // Eski kimliğe ait önbellekler yeni kimlikte geçersizdir.
   await database.runAsync(
-    `DELETE FROM client_config WHERE key IN ('pushTokenSent', 'lastSuggestion', 'lastEvaluation', 'dismissedSuggestion', 'dismissedEvaluation')`
+    `DELETE FROM client_config WHERE key IN (
+      'pushTokenSent', 'lastSuggestion', 'lastEvaluation', 'lastSellEstimate',
+      'dismissedSuggestion', 'dismissedEvaluation', 'dismissedSellEstimate',
+      'unread_suggestion_reply', 'unread_evaluation_reply',
+      'tabSeenSuggestion', 'tabSeenEvaluation', 'tabSeenSell'
+    )`
   );
   return newId;
 };
@@ -224,4 +236,8 @@ export const clearRecordNotificationRowsForCar = async (carId: string): Promise<
       WHERE recordId IN (SELECT id FROM maintenance_records WHERE carId = ?)`,
     [carId]
   );
+};
+export const deleteConfig = async (key: string): Promise<void> => {
+  const database = await getDB();
+  await database.runAsync(`DELETE FROM client_config WHERE key = ?`, [key]);
 };

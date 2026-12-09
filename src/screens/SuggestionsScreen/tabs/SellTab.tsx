@@ -7,39 +7,11 @@ import { tokens } from '../../../config/tokens';
 import { SellEstimateForm } from '../components/SellEstimateForm';
 import { SellSelectionModal } from '../components/SellSelectionModal';
 import { useSellEstimate } from '../../../hooks/useSellEstimate';
-import { formatWholeNumberDisplay } from '../../../utils/numberFormat';
+import { formatPriceText } from '../../../utils/numberFormat';
+import { useScrollToField } from '../../../hooks/useScrollToField';
+import { CheckCircleIcon, HourglassIcon } from '../../../components/icons';
 
 const t = tokens;
-
-const PURE_NUMBER = /^[\d.\s]+$/;
-const RANGE_SEP = /\s*[-–]\s*/;
-
-// Yalnızca rakam/nokta/boşluktan oluşan bir parçayı "1.750.000" biçimine
-// çevirir; değilse (boşsa) null döner.
-const formatIfNumeric = (part: string): string | null => {
-  if (!PURE_NUMBER.test(part)) return null;
-  const digits = part.replace(/[^\d]/g, '');
-  return digits ? formatWholeNumberDisplay(digits) : null;
-};
-
-// Fiyat, uzmanın Sheets'e elle yazdığı serbest metin — tek rakam ("1750000"),
-// noktalı rakam ("1.750.000") ya da aralık ("750.000-850.000") olabilir;
-// hepsi noktalanıp tek "TL" ekiyle gösterilir. Uzman bunların dışında bir şey
-// (harf, açıklama) yazmışsa olduğu gibi gösterilir, bozulmasın diye dokunulmaz.
-const formatPrice = (raw: string | number): string => {
-  // Uzman Sheets hücresine salt rakam yazarsa sunucu bunu string değil
-  // SAYI olarak döndürür (Google Sheets hücre tipi) — String() ile normalize.
-  const asString = String(raw).trim();
-
-  const rangeParts = asString.split(RANGE_SEP);
-  if (rangeParts.length === 2) {
-    const [a, b] = rangeParts.map(formatIfNumeric);
-    if (a && b) return `${a} - ${b} TL`;
-  }
-
-  const single = formatIfNumeric(asString);
-  return single ? `${single} TL` : asString;
-};
 
 interface Props {
   sell: ReturnType<typeof useSellEstimate>;
@@ -53,16 +25,19 @@ export default function SellTab({ sell, onBack }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const hasAnswer = sell.result?.status === 'HAZIR' || sell.result?.status === 'GÖRÜLDÜ';
 
+  const { onFormLayout, anchor, scrollToField } = useScrollToField(scrollRef);
+
+  // Doğrulama hatasında ilk eksik alana kaydır (bkz. EvaluateTab).
   useEffect(() => {
-    if (sell.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [sell.error]);
+    if (sell.errorField) scrollToField(sell.errorField);
+  }, [sell.errorSeq]);
 
   let content: React.ReactNode;
 
   if (hasAnswer) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.lg }]}>
           Fiyat Tahminiz Hazır!
         </Text>
@@ -79,7 +54,7 @@ export default function SellTab({ sell, onBack }: Props) {
             maxWidth: '100%',
           }}
         >
-          {sell.result?.price ? formatPrice(sell.result.price) : '—'}
+          {sell.result?.price ? formatPriceText(sell.result.price) : '—'}
         </Text>
         <Pressable style={{ padding: t.spacing.sm }} onPress={sell.reset}>
           <Text style={{ ...t.typography.bodySm, color: t.color.brand.primary, textAlign: 'center', fontWeight: '600' }}>
@@ -96,7 +71,7 @@ export default function SellTab({ sell, onBack }: Props) {
   } else if (sell.result?.status === 'BEKLİYOR') {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>⏳</Text>
+        <View style={{ marginBottom: t.spacing.base }}><HourglassIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İnceleniyor
         </Text>
@@ -115,7 +90,7 @@ export default function SellTab({ sell, onBack }: Props) {
         </Pressable>
         {sell.statusError !== '' && (
           <Text style={[styles.errorText, { textAlign: 'center', marginTop: t.spacing.md }]}>
-            ⚠️ {sell.statusError}
+            {sell.statusError}
           </Text>
         )}
         <Pressable
@@ -139,7 +114,7 @@ export default function SellTab({ sell, onBack }: Props) {
   } else if (sell.submitted) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İsteğiniz Alındı!
         </Text>
@@ -182,7 +157,12 @@ export default function SellTab({ sell, onBack }: Props) {
           km={sell.km} setKm={sell.setKm}
           panels={sell.panels} setPanel={sell.setPanel}
           heavyDamage={sell.heavyDamage} setHeavyDamage={sell.setHeavyDamage}
+          gear={sell.gear} setGear={sell.setGear}
+          sunroof={sell.sunroof} setSunroof={sell.setSunroof}
           loading={sell.loading} error={sell.error}
+          errorField={sell.errorField}
+          onFormLayout={onFormLayout}
+          anchor={anchor}
           onSubmit={sell.handleSubmit}
           setModalType={sell.setModalType}
         />

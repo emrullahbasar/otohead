@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,15 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
 } from 'react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import DateTimePicker from '@react-native-community/datetimepicker';
+
+// iOS'ta tarih seçici bu pencerenin ÜSTÜNE ikinci bir modal olarak açılınca
+// (iç içe modal) arkada kalıyor/takılıyordu — iOS'ta takvim pencerenin içinde,
+// alanın hemen altında açılır. Android'de yerel tarih penceresi sorunsuz.
+const IS_IOS = Platform.OS === 'ios';
 import { styles } from '../styles';
 import { MaintenanceRecord } from '../../../types';
 import { KM_INTERVALS } from '../../../notifications';
@@ -40,6 +47,14 @@ export const parseDateString = (dateStr: string): Date => {
     if (!isNaN(d.getTime())) return d;
   }
   return new Date();
+};
+
+// Bozuk/boş metinde bugüne düşmeyen sürüm (kaydırma hesabında yanlış fark çıkmasın).
+const parseStrictDate = (s?: string): Date | null => {
+  const p = (s || '').split('.');
+  if (p.length !== 3) return null;
+  const d = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+  return isNaN(d.getTime()) ? null : d;
 };
 
 export const formatDateToString = (date: Date): string => {
@@ -80,6 +95,36 @@ export const RecordDetailModal = ({
 }: Props) => {
   const [showEditDatePicker, setShowEditDatePicker] = useState(false);
   const [showEditNextDatePicker, setShowEditNextDatePicker] = useState(false);
+  // Kullanıcı "sonraki" alanlarını elle değiştirdi mi? Değiştirmediyse km/tarih
+  // düzeltildiğinde sonraki değerler aynı farkla birlikte kayar (eskiden eski
+  // sonraki km/tarih "kullanıcı girdisi" sanılıp aynen korunuyordu).
+  const [nextKmTouched,   setNextKmTouched]   = useState(false);
+  const [nextDateTouched, setNextDateTouched] = useState(false);
+  useEffect(() => {
+    setNextKmTouched(false);
+    setNextDateTouched(false);
+  }, [detailRecord?.id, isEditing]);
+
+  const handleKmChange = (text: string) => {
+    const km = parseNumber(text);
+    setEditKm(km);
+    if (nextKmTouched || !detailRecord?.nextKm) return;
+    const oldKm = parseInt(detailRecord.km, 10), oldNext = parseInt(detailRecord.nextKm, 10), newKm = parseInt(km, 10);
+    if (Number.isFinite(oldKm) && Number.isFinite(oldNext) && Number.isFinite(newKm) && newKm > 0) {
+      setEditNextKm(String(oldNext + (newKm - oldKm)));
+    }
+  };
+
+  const handleDateConfirm = (date: Date) => {
+    setEditDate(formatDateToString(date));
+    setShowEditDatePicker(false);
+    if (nextDateTouched || !detailRecord?.nextDate) return;
+    const oldDate = parseStrictDate(detailRecord.date), oldNext = parseStrictDate(detailRecord.nextDate);
+    if (!oldDate || !oldNext) return;
+    const shifted = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    shifted.setDate(shifted.getDate() + Math.round((oldNext.getTime() - oldDate.getTime()) / 86400000));
+    setEditNextDate(formatDateToString(shifted));
+  };
 
   const kmRef = useRef<TextInput>(null);
   const nextKmRef = useRef<TextInput>(null);
@@ -88,10 +133,13 @@ export const RecordDetailModal = ({
 
   if (!detailRecord) return null;
 
+  // Düzenlemede tür değiştirildiyse (ör. Periyodik Bakım → Muayene) alanlar
+  // yeni türe göre gösterilsin — interval'deki gibi editType öncelikli.
+  const currentType = editType || detailRecord.type;
   const isDateType =
-    detailRecord.type === 'Muayene' ||
-    detailRecord.type === 'Sigorta' ||
-    detailRecord.type === 'Kasko';
+    currentType === 'Muayene' ||
+    currentType === 'Sigorta' ||
+    currentType === 'Kasko';
 
   const interval = KM_INTERVALS[editType || detailRecord.type];
 
@@ -119,7 +167,7 @@ export const RecordDetailModal = ({
     >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.detailOverlay}>
           <View style={styles.detailBox}>
@@ -157,24 +205,51 @@ export const RecordDetailModal = ({
                   <Text style={styles.detailLabel}>TARİH</Text>
                   <Pressable
                     style={styles.detailInput}
-                    onPress={() => setShowEditDatePicker(true)}
+                    onPress={() => { Keyboard.dismiss(); setShowEditNextDatePicker(false); setShowEditDatePicker(v => (IS_IOS ? !v : true)); }}
                   >
                     <Text style={{ color: editDate ? '#050404' : '#ff0000' }}>
                       {editDate || 'Tarih Seçin'}
                     </Text>
                   </Pressable>
+                  {IS_IOS && showEditDatePicker && (
+                    <DateTimePicker
+                      value={parseDateString(editDate)}
+                      maximumDate={new Date()}
+                      mode="date"
+                      display="inline"
+                      locale="tr-TR"
+                      themeVariant="light"
+                      onChange={(_e, d) => { if (d) handleDateConfirm(d); }}
+                    />
+                  )}
 
-                  {isDateType && (
+                  {(isDateType || !!editNextDate) && (
                     <>
-                      <Text style={styles.detailLabel}>HATIRLATMA TARİHİ</Text>
+                      <Text style={styles.detailLabel}>{isDateType ? 'HATIRLATMA TARİHİ' : 'SONRAKİ TARİH'}</Text>
                       <Pressable
                         style={styles.detailInput}
-                        onPress={() => setShowEditNextDatePicker(true)}
+                        onPress={() => { Keyboard.dismiss(); setShowEditDatePicker(false); setShowEditNextDatePicker(v => (IS_IOS ? !v : true)); }}
                       >
                         <Text style={{ color: editNextDate ? '#050404' : '#ff0000' }}>
                           {editNextDate || 'Hatırlatma Tarihi Seçin'}
                         </Text>
                       </Pressable>
+                      {IS_IOS && showEditNextDatePicker && (
+                        <DateTimePicker
+                          value={parseDateString(editNextDate)}
+                          minimumDate={editDate ? parseDateString(editDate) : undefined}
+                          mode="date"
+                          display="inline"
+                          locale="tr-TR"
+                          themeVariant="light"
+                          onChange={(_e, d) => {
+                            if (!d) return;
+                            setNextDateTouched(true);
+                            setEditNextDate(formatDateToString(d));
+                            setShowEditNextDatePicker(false);
+                          }}
+                        />
+                      )}
                     </>
                   )}
 
@@ -183,7 +258,7 @@ export const RecordDetailModal = ({
                     ref={kmRef}
                     style={styles.detailInput}
                     value={formatNumber(editKm)}
-                    onChangeText={(t) => setEditKm(parseNumber(t))}
+                    onChangeText={handleKmChange}
                     keyboardType="numeric"
                     placeholderTextColor="#868686"
                     returnKeyType="next"
@@ -200,7 +275,7 @@ export const RecordDetailModal = ({
                         ref={nextKmRef}
                         style={styles.detailInput}
                         value={formatNumber(editNextKm)}
-                        onChangeText={(t) => setEditNextKm(parseNumber(t))}
+                        onChangeText={(t) => { setNextKmTouched(true); setEditNextKm(parseNumber(t)); }}
                         keyboardType="numeric"
                         placeholderTextColor="#868686"
                         returnKeyType="next"
@@ -236,34 +311,34 @@ export const RecordDetailModal = ({
               ) : (
                 <>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailRowLabel}>📅 Tarih</Text>
+                    <Text style={styles.detailRowLabel}>Tarih</Text>
                     <Text style={styles.detailRowValue}>{detailRecord.date}</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailRowLabel}>🚗 Kilometre</Text>
+                    <Text style={styles.detailRowLabel}>Kilometre</Text>
                     <Text style={styles.detailRowValue}>{formatNumber(String(detailRecord.km))} km</Text>
                   </View>
                   {detailRecord.nextKm ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>🔔 Sonraki Bakım</Text>
+                      <Text style={styles.detailRowLabel}>Sonraki bakım</Text>
                       <Text style={styles.detailRowValue}>{formatNumber(String(detailRecord.nextKm))} km</Text>
                     </View>
                   ) : null}
                   {detailRecord.nextDate ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>📆 Sonraki Tarih</Text>
+                      <Text style={styles.detailRowLabel}>Sonraki tarih</Text>
                       <Text style={styles.detailRowValue}>{detailRecord.nextDate}</Text>
                     </View>
                   ) : null}
                   {detailRecord.price ? (
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailRowLabel}>💰 Ücret</Text>
+                      <Text style={styles.detailRowLabel}>Ücret</Text>
                       <Text style={styles.detailRowValue}>{formatAmount(String(detailRecord.price))} ₺</Text>
                     </View>
                   ) : null}
                   {detailRecord.note ? (
                     <View style={styles.detailNoteBox}>
-                      <Text style={styles.detailRowLabel}>📝 Not</Text>
+                      <Text style={styles.detailRowLabel}>Not</Text>
                       <Text style={styles.detailNote}>{detailRecord.note}</Text>
                     </View>
                   ) : null}
@@ -308,14 +383,12 @@ export const RecordDetailModal = ({
       </KeyboardAvoidingView>
 
       <DateTimePickerModal
-        isVisible={showEditDatePicker}
+        isVisible={!IS_IOS && showEditDatePicker}
         mode="date"
         date={parseDateString(editDate)}
+        maximumDate={new Date()}
         display="inline"
-        onConfirm={(date: Date) => {
-          setEditDate(formatDateToString(date));
-          setShowEditDatePicker(false);
-        }}
+        onConfirm={handleDateConfirm}
         onCancel={() => setShowEditDatePicker(false)}
         confirmTextIOS="Tamam"
         cancelTextIOS="Vazgeç"
@@ -325,11 +398,13 @@ export const RecordDetailModal = ({
       />
 
       <DateTimePickerModal
-        isVisible={showEditNextDatePicker}
+        isVisible={!IS_IOS && showEditNextDatePicker}
         mode="date"
         date={parseDateString(editNextDate)}
+        minimumDate={editDate ? parseDateString(editDate) : undefined}
         display="inline"
         onConfirm={(date: Date) => {
+          setNextDateTouched(true);
           setEditNextDate(formatDateToString(date));
           setShowEditNextDatePicker(false);
         }}

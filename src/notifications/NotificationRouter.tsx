@@ -17,6 +17,11 @@ export default function NotificationRouter() {
     if (handledId.current === id) return;
     handledId.current = id;
 
+    // İşlenen yanıt temizlenir — aksi halde (özellikle iOS'ta) son dokunulan
+    // bildirim saklı kalıp uygulama sonraki açılışlarda da kendiliğinden
+    // Danışmanlık sekmesine yönlenebiliyordu.
+    Notifications.clearLastNotificationResponse();
+
     const type = response.notification.request.content.data?.type;
     if (type !== 'suggestion' && type !== 'evaluation' && type !== 'sell') return;
 

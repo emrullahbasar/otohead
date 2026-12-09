@@ -35,6 +35,8 @@ export interface Car {
   model: string;
   year: string;
   nickname: string;
+  // İsteğe bağlı; normalize edilmiş halde saklanır (bkz. utils/plate.ts).
+  plate?: string;
   records: MaintenanceRecord[];
 }
 

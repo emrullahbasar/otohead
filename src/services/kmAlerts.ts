@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { getDB, getConfig, setConfig } from './database';
-import { loadCars } from './storage';
+import { loadCars, sortRecordsNewestFirst } from './storage';
 import { parseDateString } from '../utils/dateUtils';
 
 // Hedef km'ye kalan mesafe bu eşiklerin altına indikçe bir kez bildirim gider.
@@ -42,12 +42,18 @@ export async function checkKmDueForCar(carId: string, knownKm?: number): Promise
     const current = Math.max(knownKm || 0, latest?.km || 0);
     if (!current) return;
 
-    const rows = await db.getAllAsync<{ id: string; type: string; nextKm: number }>(
-      `SELECT m.id, m.type, m.nextKm FROM maintenance_records m
-        WHERE m.carId = ? AND m.nextKm IS NOT NULL
-          AND m.rowid = (SELECT MAX(rowid) FROM maintenance_records WHERE carId = m.carId AND type = m.type)`,
+    // Her türün EN SON (işlem tarihine göre) kaydı; hedefi yoksa o tür atlanır.
+    const all = await db.getAllAsync<{ id: string; type: string; nextKm: number | null; date: string; km: number | null }>(
+      'SELECT id, type, nextKm, date, km FROM maintenance_records WHERE carId = ? ORDER BY rowid DESC',
       [carId],
     );
+    const seen = new Set<string>();
+    const rows: { id: string; type: string; nextKm: number }[] = [];
+    for (const r of sortRecordsNewestFirst(all)) {
+      if (seen.has(r.type)) continue;
+      seen.add(r.type);
+      if (r.nextKm) rows.push({ id: r.id, type: r.type, nextKm: r.nextKm });
+    }
     if (!rows.length) return;
 
     const car = await db.getFirstAsync<{ brand: string; model: string; nickname: string | null }>(
@@ -70,7 +76,7 @@ export async function checkKmDueForCar(carId: string, knownKm?: number): Promise
       const due = remaining <= 0;
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: due ? '🔧 Bakım Zamanı Geldi' : '🔧 Bakım Yaklaşıyor',
+          title: due ? 'Bakım zamanı geldi' : 'Bakım yaklaşıyor',
           body: due
             ? `${carName} • ${r.type}: hedef km'ye (${fmtKm(r.nextKm)} km) ulaşıldı. Şu an ${fmtKm(current)} km.`
             : `${carName} • ${r.type}: şu an ${fmtKm(current)} km, hedef ${fmtKm(r.nextKm)} km. Yaklaşık ${fmtKm(remaining)} km kaldı.`,
@@ -103,14 +109,16 @@ export interface MaintenanceAlert {
 export const MAINTENANCE_ALERT_THRESHOLD_KM   = 1000;
 export const MAINTENANCE_ALERT_THRESHOLD_DAYS = 30;
 
-// Tarihe göre takip edilen bakım türleri — CarDetailsView'daki isDateType ile
-// aynı liste (km yerine sonraki tarihe göre hatırlatılır).
+// Yalnız tarihe göre takip edilen türler — CarDetailsView'daki isDateType ile
+// aynı liste. Bunlarda km hedefi hiç değerlendirilmez; diğer türlerde hem
+// sonraki tarih hem sonraki km'ye bakılır.
 const DATE_BASED_TYPES = ['Muayene', 'Sigorta', 'Kasko'];
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
-// Tüm araçlar arasında en acil bakımı bulur — km bazlı (Periyodik Bakım vb.)
-// ve tarih bazlı (Muayene/Sigorta/Kasko) türleri aynı anda değerlendirir.
+// Tüm araçlar arasında en acil bakımı bulur — her kaydın sonraki tarihini
+// (30 gün eşiği) ve, tarih-only türler dışında, sonraki km'sini (1.000 km
+// eşiği) aynı anda değerlendirir.
 // İkisi farklı birimde olduğu için "kalan / eşik" oranı üzerinden kıyaslanır
 // (0'a yaklaşan/negatif olan daha acildir) — CarDetailsView'daki remainingById
 // mantığının çok-araçlı ve tarih-farkındalı hâli.
@@ -133,30 +141,34 @@ export async function findMostUrgentMaintenance(): Promise<MaintenanceAlert | nu
       if (seenTypes.has(r.type)) continue;
       seenTypes.add(r.type);
 
-      if (DATE_BASED_TYPES.includes(r.type)) {
-        if (!r.nextDate) continue;
+      // Her tür hem tarihe hem km'ye göre değerlendirilir: Muayene/Sigorta/
+      // Kasko'nun yalnız tarihi olur, Periyodik Bakım gibi türlerde ikisi de
+      // girilebilir — hangisi önce yaklaşırsa o uyarı olarak çıkar.
+      if (r.nextDate) {
         const target = parseDateString(r.nextDate);
-        if (!target) continue;
-        const remainingDays = Math.round((target.getTime() - Date.now()) / MS_PER_DAY);
-        consider(
-          {
-            carId: car.id, carName, type: r.type, kind: 'date',
-            remainingDays, key: `${car.id}:${r.type}:${r.nextDate}`,
-          },
-          remainingDays / MAINTENANCE_ALERT_THRESHOLD_DAYS,
-        );
-      } else {
-        if (!latest) continue;
+        if (target) {
+          const remainingDays = Math.round((target.getTime() - Date.now()) / MS_PER_DAY);
+          consider(
+            {
+              carId: car.id, carName, type: r.type, kind: 'date',
+              remainingDays, key: `${car.id}:${r.type}:${r.nextDate}`,
+            },
+            remainingDays / MAINTENANCE_ALERT_THRESHOLD_DAYS,
+          );
+        }
+      }
+      if (latest && !DATE_BASED_TYPES.includes(r.type)) {
         const next = parseInt(r.nextKm || '', 10);
-        if (!next) continue;
-        const remainingKm = next - latest.km;
-        consider(
-          {
-            carId: car.id, carName, type: r.type, kind: 'km',
-            remainingKm, key: `${car.id}:${r.type}:${next}`,
-          },
-          remainingKm / MAINTENANCE_ALERT_THRESHOLD_KM,
-        );
+        if (next) {
+          const remainingKm = next - latest.km;
+          consider(
+            {
+              carId: car.id, carName, type: r.type, kind: 'km',
+              remainingKm, key: `${car.id}:${r.type}:${next}`,
+            },
+            remainingKm / MAINTENANCE_ALERT_THRESHOLD_KM,
+          );
+        }
       }
     }
   }

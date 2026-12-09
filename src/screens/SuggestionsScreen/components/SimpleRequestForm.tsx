@@ -3,7 +3,11 @@ import {
   View, Text, TextInput, Pressable, ActivityIndicator,
 } from 'react-native';
 import { styles } from '../styles';
+import { tokens as t } from '../../../config/tokens';
 import { trUpper } from '../../../utils/textCase';
+import { FieldError } from './FieldError';
+import type { FieldAnchor } from '../../../hooks/useScrollToField';
+import type { LayoutChangeEvent } from 'react-native';
 
 interface Props {
   name:         string;
@@ -14,6 +18,11 @@ interface Props {
   setMessage:   (v: string) => void;
   loading:      boolean;
   error:        string;
+  // Hata belirli bir alana aitse o alanın altında gösterilir; değilse
+  // (bağlantı hatası vb.) gönder düğmesinin hemen üstünde.
+  errorField?:  'message' | null;
+  onFormLayout?: (e: LayoutChangeEvent) => void;
+  anchor?:      FieldAnchor;
   onSubmit:     () => void;
   placeholder:  string;
   buttonText:   string;
@@ -26,7 +35,7 @@ export const SimpleRequestForm = ({
   name, setName,
   ilanNo, setIlanNo,
   message, setMessage,
-  loading, error,
+  loading, error, errorField, onFormLayout, anchor,
   onSubmit,
   placeholder,
   buttonText,
@@ -38,13 +47,7 @@ export const SimpleRequestForm = ({
   const messageRef = useRef<TextInput>(null);
 
   return (
-    <View style={styles.form}>
-      {error !== '' && (
-        <View style={[styles.errorBox, { marginBottom: 12, marginHorizontal: 0 }]}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-        </View>
-      )}
-
+    <View style={styles.form} onLayout={onFormLayout}>
       <Text style={styles.label}>{trUpper('İsminiz (isteğe bağlı)')}</Text>
       <TextInput
         style={styles.input}
@@ -75,10 +78,11 @@ export const SimpleRequestForm = ({
         editable={!loading}
       />
 
+      <View onLayout={anchor?.('message')} />
       <Text style={styles.label}>{trUpper(messageLabel)}</Text>
       <TextInput
         ref={messageRef}
-        style={[styles.input, styles.multilineInput]}
+        style={[styles.input, styles.multilineInput, errorField === 'message' && styles.inputError]}
         placeholder={placeholder}
         placeholderTextColor={styles.selectorPlaceholder.color}
         value={message}
@@ -92,9 +96,16 @@ export const SimpleRequestForm = ({
         blurOnSubmit
         editable={!loading}
       />
+      <FieldError show={errorField === 'message'} message={error} />
       <Text style={styles.fieldHint}>
         Lütfen telefon numarası, adres gibi ek kişisel bilgi paylaşmayın.
       </Text>
+
+      {error !== '' && !errorField && (
+        <View style={[styles.errorBox, { marginTop: t.spacing.md, marginHorizontal: 0 }]}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
 
       <Pressable
         style={[styles.button, loading && styles.buttonDisabled]}

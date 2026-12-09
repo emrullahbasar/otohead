@@ -147,7 +147,9 @@ export const useSuggestionStatus = () => {
     persist(NO_SUGGESTION);
     knownNoneRef.current = true;
     checkedRef.current = false;
-  }, []);
+    // clientId bağımlılığı şart: boş bağımlılıkla ilk render'daki '' yakalanıyor
+    // ve yukarıdaki yedek markAsSeen çağrısı hiç çalışmıyordu.
+  }, [clientId]);
 
   // Uzman hiç yanıtlamazsa kullanıcı sonsuza kadar "Öneriniz Hazırlanıyor"
   // ekranında kilitli kalmasın diye bekleyen isteği geri çeker ve yeni bir

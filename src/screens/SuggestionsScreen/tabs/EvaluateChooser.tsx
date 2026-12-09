@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, Pressable, StyleSheet, BackHandler } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { tokens } from '../../../config/tokens';
 import { useSimpleRequest } from '../../../hooks/useSimpleRequest';
 import { useSellEstimate } from '../../../hooks/useSellEstimate';
@@ -11,6 +12,9 @@ const t = tokens;
 interface Props {
   evaluation: ReturnType<typeof useSimpleRequest>;
   sell:       ReturnType<typeof useSellEstimate>;
+  onOpenRecords: (requestId?: string | null) => void;
+  // Bildirime dokununca ilgili alt akışa geçmek için (ts her dokunuşta değişir).
+  focusRequest?: { sub: 'buy' | 'sell'; ts: number } | null;
 }
 
 type SubTab = 'choose' | 'buy' | 'sell';
@@ -21,9 +25,18 @@ type SubTab = 'choose' | 'buy' | 'sell';
 // Kullanıcı daha önce bir akışta istek başlattıysa (BEKLİYOR/HAZIR/gönderildi)
 // sekmeye her dönüşte seçim ekranına geri atılmasın diye ilk açılışta otomatik
 // o akışa geçilir.
-export default function EvaluateChooser({ evaluation, sell }: Props) {
+export default function EvaluateChooser({ evaluation, sell, onOpenRecords, focusRequest }: Props) {
   const [subTab, setSubTab] = useState<SubTab>('choose');
   const autoPickedRef = useRef(false);
+
+  // Uzman yanıtı bildirimi: kullanıcı o an diğer alt akışta ya da seçim
+  // ekranında olsa bile bildirimin ait olduğu akışa geç — eskiden Satacağım
+  // Araç bildirimi Alacağım Araç ekranında kalabiliyordu, fiyat hiç görünmüyordu.
+  useEffect(() => {
+    if (!focusRequest) return;
+    autoPickedRef.current = true;
+    setSubTab(focusRequest.sub);
+  }, [focusRequest?.ts]);
 
   useEffect(() => {
     if (autoPickedRef.current) return;
@@ -38,7 +51,14 @@ export default function EvaluateChooser({ evaluation, sell }: Props) {
     }
   }, [evaluation.result, evaluation.submitted, sell.result, sell.submitted]);
 
-  if (subTab === 'buy')  return <EvaluateTab evaluation={evaluation} onBack={() => setSubTab('choose')} />;
+  // Android geri tuşu: alt akıştaysa seçim ekranına döner (Ana Sayfa'ya atlamaz).
+  useFocusEffect(useCallback(() => {
+    if (subTab === 'choose') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setSubTab('choose'); return true; });
+    return () => sub.remove();
+  }, [subTab]));
+
+  if (subTab === 'buy')  return <EvaluateTab evaluation={evaluation} onBack={() => setSubTab('choose')} onOpenRecords={onOpenRecords} />;
   if (subTab === 'sell') return <SellTab sell={sell} onBack={() => setSubTab('choose')} />;
 
   return (

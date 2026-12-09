@@ -5,6 +5,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import TextRecognition, { TextRecognitionResult } from '@react-native-ml-kit/text-recognition';
 import { tokens } from '../../config/tokens';
+import { CameraIcon, ChevronRightIcon } from '../../components/icons';
 import { FuelForm } from '../../hooks/useFuelForm';
 import { buildRows, parseFuelReceipt, OcrWord, ReceiptData } from '../../utils/receiptParser';
 
@@ -111,9 +112,15 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
         return;
       }
 
+      // Okuyucu "45.49" biçiminde döner; form ve uyarı Türkçe biçimi kullanır
+      // ("45,49", "1.845,07", "87.800").
+      const dec = (v?: string) => (v ? v.replace('.', ',') : v);
+      const money = (v?: string) => (v ? Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v);
+      const km = (v?: string) => (v ? Number(v).toLocaleString('tr-TR') : v);
+
       onDataExtracted({
-        pricePerLiter: extracted.pricePerLiter,
-        totalLiters:   extracted.totalLiters,
+        pricePerLiter: dec(extracted.pricePerLiter),
+        totalLiters:   dec(extracted.totalLiters),
         currentKm:     extracted.currentKm,
         station:       extracted.station,
         date:          extracted.date,
@@ -121,12 +128,12 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
 
       const summary = [
         extracted.date          && `Tarih: ${extracted.date}`,
-        extracted.totalLiters   && `Litre: ${extracted.totalLiters}`,
-        extracted.pricePerLiter && `Litre fiyatı: ${extracted.pricePerLiter} TL`,
-        extracted.totalAmount   && `Toplam tutar: ${extracted.totalAmount} TL`,
+        extracted.totalLiters   && `Litre: ${dec(extracted.totalLiters)}`,
+        extracted.pricePerLiter && `Litre fiyatı: ${dec(extracted.pricePerLiter)} ₺`,
+        extracted.totalAmount   && `Toplam tutar: ${money(extracted.totalAmount)} ₺`,
         extracted.fuelType      && `Yakıt: ${extracted.fuelType}`,
         extracted.station       && `İstasyon: ${extracted.station}`,
-        extracted.currentKm     && `Kilometre: ${extracted.currentKm}`,
+        extracted.currentKm     && `Kilometre: ${km(extracted.currentKm)}`,
       ].filter(Boolean);
 
       const missing = [
@@ -136,7 +143,7 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
       ].filter(Boolean);
 
       Alert.alert(
-        'Fiş Okundu ✓',
+        'Fiş okundu',
         `${summary.join('\n')}${missing.length ? `\n\nOkunamayan: ${missing.join(', ')}` : ''}\n\nLütfen bilgileri kontrol edin.`,
         [{ text: 'Tamam' }],
       );
@@ -173,13 +180,13 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
       ) : (
         <View style={sc.row}>
           <View style={sc.iconWrap}>
-            <Text style={sc.icon}>📷</Text>
+            <CameraIcon size={22} color="#F4F1E8" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={sc.bannerTitle}>Fişten Otomatik Doldur</Text>
-            <Text style={sc.bannerSub}>Fotoğraf çek veya galeriden seç — alanlar otomatik dolar</Text>
+            <Text style={sc.bannerTitle}>Fişi okut</Text>
+            <Text style={sc.bannerSub}>Fotoğraf çekin ya da galeriden seçin; alanlar kendiliğinden dolar</Text>
           </View>
-          <Text style={sc.arrow}>›</Text>
+          <ChevronRightIcon color="rgba(244,241,232,0.7)" />
         </View>
       )}
     </Pressable>
@@ -189,8 +196,10 @@ export default function FuelReceiptScanner({ onDataExtracted }: Props) {
 const sc = StyleSheet.create({
   banner: {
     backgroundColor: t.color.brand.primary,
-    borderRadius: t.radius.lg,
+    borderRadius: 20,
     padding: t.spacing.base,
+    minHeight: 64,
+    justifyContent: 'center',
     marginBottom: t.spacing.base,
   },
   bannerPressed: {
@@ -204,8 +213,8 @@ const sc = StyleSheet.create({
   iconWrap: {
     width: 40,
     height: 40,
-    borderRadius: t.radius.md,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },

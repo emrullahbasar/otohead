@@ -1,18 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, Pressable, ActivityIndicator, Alert,
 } from 'react-native';
 import { styles } from '../styles';
 import { tokens } from '../../../config/tokens';
 import { SimpleRequestForm } from '../components/SimpleRequestForm';
-import { MessageHistoryButton } from '../components/MessageHistoryButton';
-import { ConversationModal } from '../components/ConversationModal';
 import { PremiumGate } from '../components/PremiumGate';
 import { useSimpleRequest } from '../../../hooks/useSimpleRequest';
-import { useConversationHistory } from '../../../hooks/useConversationHistory';
 import { useConsultingEntitlement } from '../../../hooks/useConsultingEntitlement';
-import { useUnreadReply } from '../../../hooks/useUnreadReply';
-import { sendFollowUp } from '../../../services/suggestionApi';
+import { useScrollToField } from '../../../hooks/useScrollToField';
+import { CheckCircleIcon, ChatIcon, HourglassIcon } from '../../../components/icons';
 
 const t = tokens;
 
@@ -24,31 +21,23 @@ const PREMIUM_GATE_ENABLED = false;
 interface Props {
   evaluation: ReturnType<typeof useSimpleRequest>;
   onBack: () => void;
+  onOpenRecords: (requestId?: string | null) => void;
 }
 
-export default function EvaluateTab({ evaluation, onBack }: Props) {
+export default function EvaluateTab({ evaluation, onBack, onOpenRecords }: Props) {
   const scrollRef = useRef<ScrollView>(null);
-  const history = useConversationHistory('evaluation');
-  const [showHistory, setShowHistory] = useState(false);
   const entitled = useConsultingEntitlement();
   const hasAnswer = evaluation.result?.status === 'HAZIR' || evaluation.result?.status === 'GÖRÜLDÜ';
-  const { unread, markSeen } = useUnreadReply('unread_evaluation_reply', evaluation.result?.requestId, hasAnswer);
 
-  const openHistory = () => {
-    setShowHistory(true);
-    history.load();
-    markSeen();
-  };
+  const { onFormLayout, anchor, scrollToField } = useScrollToField(scrollRef);
 
-  const handleSendFollowUp = async (message: string) => {
-    await sendFollowUp(message, 'evaluation');
-    evaluation.forceCheck();
-    history.load(true);
-  };
-
+  // Doğrulama hatasında ekran hatalı alana kayar (eskiden hep en üste, isim
+  // alanına kayıyordu — isteğe bağlı isim zorunluymuş gibi görünüyordu).
+  // Genel hatalar (bağlantı vb.) gönder düğmesinin hemen üstünde, kullanıcının
+  // zaten baktığı yerde çıktığı için kaydırma gerekmez.
   useEffect(() => {
-    if (evaluation.error) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [evaluation.error]);
+    if (evaluation.errorField) scrollToField(evaluation.errorField);
+  }, [evaluation.errorSeq]);
 
   // Hak bilgisi yüklenene kadar (ilk açılış, çok kısa) boş ekran yerine bir
   // spinner göster — "önce kilitli, sonra açık" gibi bir yanıp sönme olmasın.
@@ -64,25 +53,20 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
     return <PremiumGate />;
   }
 
-  // Form (else dalı) uzun bir ScrollView olduğu için "Mesajlar" düğmesi orada
-  // sabit/floating değil, içerikle birlikte kayan (inline) bir düğme olarak
-  // gösterilir — aksi halde kaydırınca mesaj kutusunun üzerine biniyordu.
-  const isFormState = !hasAnswer && evaluation.result?.status !== 'BEKLİYOR' && !evaluation.submitted;
-
   let content: React.ReactNode;
 
   if (hasAnswer) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           Yanıtınız Hazır!
         </Text>
         <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22, marginBottom: t.spacing.xl }]}>
-          Uzman yanıtını Mesajlar bölümünden görüntüleyebilirsiniz.
+          Uzman yanıtını görüntüleyebilir, dilerseniz uzmana mesaj yazabilirsiniz.
         </Text>
-        <Pressable style={styles.button} onPress={openHistory}>
-          <Text style={styles.buttonText}>💬 Mesajları Görüntüle</Text>
+        <Pressable style={styles.button} onPress={() => onOpenRecords(evaluation.result?.requestId)}>
+          <Text style={styles.buttonText}>Yanıtı Görüntüle</Text>
         </Pressable>
         <Pressable style={{ marginTop: t.spacing.lg, padding: t.spacing.sm }} onPress={evaluation.reset}>
           <Text style={{ ...t.typography.bodySm, color: t.color.brand.primary, textAlign: 'center', fontWeight: '600' }}>
@@ -96,10 +80,32 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
         </Pressable>
       </View>
     );
+  } else if (evaluation.result?.status === 'BEKLİYOR' && evaluation.result.answer) {
+    // Uzman zaten yanıtlamış, kullanıcı Kayıtlarım'dan takip mesajı göndermiş:
+    // istek yeni değil, iptal edilemez — yalnızca yanıtı/mesajlaşmayı gösterir.
+    content = (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
+        <View style={{ marginBottom: t.spacing.base }}><ChatIcon size={48} color={t.color.brand.primary} /></View>
+        <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
+          Mesajınız Uzmana İletildi
+        </Text>
+        <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22, marginBottom: t.spacing.xl }]}>
+          Uzmanımız mesajınızı yanıtlayınca bildirim alacaksınız.
+        </Text>
+        <Pressable style={styles.button} onPress={() => onOpenRecords(evaluation.result?.requestId)}>
+          <Text style={styles.buttonText}>Mesajları Görüntüle</Text>
+        </Pressable>
+        <Pressable style={{ marginTop: t.spacing.md, padding: t.spacing.sm }} onPress={onBack}>
+          <Text style={{ ...t.typography.bodySm, color: t.color.text.muted, textAlign: 'center' }}>
+            ‹ Değerlendirme Türünü Değiştir
+          </Text>
+        </Pressable>
+      </View>
+    );
   } else if (evaluation.result?.status === 'BEKLİYOR') {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>⏳</Text>
+        <View style={{ marginBottom: t.spacing.base }}><HourglassIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İnceleniyor
         </Text>
@@ -118,7 +124,7 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
         </Pressable>
         {evaluation.statusError !== '' && (
           <Text style={[styles.errorText, { textAlign: 'center', marginTop: t.spacing.md }]}>
-            ⚠️ {evaluation.statusError}
+            {evaluation.statusError}
           </Text>
         )}
         <Pressable
@@ -142,13 +148,13 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
   } else if (evaluation.submitted) {
     content = (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.spacing['2xl'] }}>
-        <Text style={{ fontSize: 44, marginBottom: t.spacing.base }}>✅</Text>
+        <View style={{ marginBottom: t.spacing.base }}><CheckCircleIcon size={48} /></View>
         <Text style={[styles.header, { textAlign: 'center', marginBottom: t.spacing.sm }]}>
           İsteğiniz Alındı!
         </Text>
         <Text style={[styles.headerSub, { textAlign: 'center', lineHeight: 22 }]}>
-          Uzman ekibimiz en kısa sürede yanıt verecektir. Yanıtınız hazır olduğunda Mesajlar
-          bölümünde görünecektir.
+          Uzman ekibimiz en kısa sürede yanıt verecektir. İsteğinizi ve yanıtı Kayıtlarım
+          bölümünden takip edebilirsiniz.
         </Text>
         <Pressable
           style={[styles.button, { marginTop: t.spacing.xl }, evaluation.checkingStatus && styles.buttonDisabled]}
@@ -177,12 +183,9 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
             <Text style={{ ...t.typography.bodySm, color: t.color.brand.primary, fontWeight: '600' }}>‹ Geri</Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.sm, padding: t.spacing.base, paddingBottom: 0 }}>
-          <Text style={[styles.headerSub, { flex: 1 }]}>
-            Beğendiğiniz araç veya araçlar hakkında uzman görüşü alın.
-          </Text>
-          <MessageHistoryButton inline onPress={openHistory} unread={unread} />
-        </View>
+        <Text style={[styles.headerSub, { padding: t.spacing.base, paddingBottom: 0 }]}>
+          Beğendiğiniz araç veya araçlar hakkında uzman görüşü alın.
+        </Text>
         <SimpleRequestForm
           name={evaluation.name}
           setName={evaluation.setName}
@@ -192,35 +195,21 @@ export default function EvaluateTab({ evaluation, onBack }: Props) {
           setMessage={evaluation.setMessage}
           loading={evaluation.loading}
           error={evaluation.error}
+          errorField={evaluation.errorField}
+          onFormLayout={onFormLayout}
+          anchor={anchor}
           onSubmit={evaluation.handleSubmit}
-          placeholder="Bu aracı almayı düşünüyorum, Fiyatı ve durumu hakkında uzman görüşü alabilir miyim?"
-          buttonText="🔎 Değerlendirme İste"
+          placeholder="Bu aracı almayı düşünüyorum, fiyatı ve durumu hakkında uzman görüşü alabilir miyim?"
+          buttonText="Değerlendirme İste"
           ilanNoLabel="İlan Numarası"
           messageLabel="Değerlendirme İsteğiniz"
           onMessageFocus={() => {
-            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
           }}
         />
       </ScrollView>
     );
   }
 
-  return (
-    <View style={{ flex: 1 }}>
-      {content}
-      {!isFormState && <MessageHistoryButton onPress={openHistory} unread={unread} />}
-      <ConversationModal
-        visible={showHistory}
-        onClose={() => setShowHistory(false)}
-        title="Değerlendirme Geçmişi"
-        entries={history.entries}
-        loading={history.loading}
-        loaded={history.loaded}
-        error={history.error}
-        canFollowUp={hasAnswer}
-        remaining={evaluation.result?.remaining ?? null}
-        onSend={handleSendFollowUp}
-      />
-    </View>
-  );
+  return <View style={{ flex: 1 }}>{content}</View>;
 }

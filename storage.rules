@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// OtoHead — Firebase Storage güvenlik kuralları.
+// Firebase konsolu > Storage > Rules sekmesine yapıştırıp "Publish".
+//
+// Dosya düzeni:
+//   businesses/{uid}/logo.jpg                   işletme logosu
+//   businesses/{uid}/jobs/{jobId}/{dosya}.jpg   iş fotoğrafları
+// Yalnızca hesabın sahibi okur/yazar/siler. Müşteri, rapordaki fotoğraflara
+// Firebase'in ürettiği, tahmin edilemez erişim anahtarı içeren indirme
+// bağlantılarıyla ulaşır (bu bağlantılar kural gerektirmez).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.uid == uid;
+    }
+
+    // Yalnızca resim, en fazla 8 MB.
+    function validImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|heic)')
+        && request.resource.size < 8 * 1024 * 1024;
+    }
+
+    match /businesses/{uid}/logo.jpg {
+      allow read, delete: if isOwner(uid);
+      allow write: if isOwner(uid) && validImage();
+    }
+
+    match /businesses/{uid}/jobs/{jobId}/{file} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validImage()
+        && jobId.size() <= 64 && file.matches('^[A-Za-z0-9._-]{1,120}$');
+    }
+
+    // Diğer her yol kapalı.
+  }
+}

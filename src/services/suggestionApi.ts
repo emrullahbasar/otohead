@@ -76,6 +76,11 @@ export const SELL_PANEL_KEYS = [
 export type SellPanelKey    = typeof SELL_PANEL_KEYS[number];
 export type SellPanelStatus = 'Orijinal' | 'Değişen' | 'Boyalı';
 export type SellPanels      = Record<SellPanelKey, SellPanelStatus>;
+// Satış fiyatını belirgin biçimde etkileyen iki donanım bilgisi (otomatik +
+// cam tavanlı araç, manuel ve cam tavansız eşine göre ~200-250 bin TL fark
+// edebiliyor) — bu yüzden satış formunda zorunlu.
+export type SellGear    = 'Otomatik' | 'Manuel';
+export type SellSunroof = 'Var' | 'Yok';
 
 export interface SellEstimateRequest {
   clientId:    string;
@@ -87,6 +92,8 @@ export interface SellEstimateRequest {
   km:          string;
   panels:      SellPanels;
   heavyDamage: boolean;
+  gear:        SellGear;
+  sunroof:     SellSunroof;
 }
 
 export interface SellEstimateResult {
@@ -101,32 +108,10 @@ export interface SellEstimateResult {
   km:          string | null;
   panels:      Partial<SellPanels> | null;
   heavyDamage: boolean;
+  // Bu alanlar eklenmeden önce gönderilmiş isteklerde boş/"Belirtilmedi" gelir.
+  gear?:       string | null;
+  sunroof?:    string | null;
   createdAt:   string | null;
-}
-
-export interface SuggestionHistoryItem {
-  requestId:      string;
-  name:           string | null;
-  budget:         string;
-  yearMin:        string;
-  yearMax:        string;
-  brand:          string | null;
-  fuel:           string;
-  caseType:       string[] | string;
-  description:    string | null;
-  createdAt:      string;
-  recommendation: string | null;
-  status:         SuggestionStatus;
-}
-
-export interface EvaluationHistoryItem {
-  requestId: string;
-  name:      string | null;
-  ilanNo:    string | null;
-  message:   string | null;
-  createdAt: string;
-  answer:    string | null;
-  status:    SuggestionStatus;
 }
 
 const AUTH_ERROR = 'Yetkisiz istek.';
@@ -184,6 +169,11 @@ async function registerSecret(clientId: string): Promise<string> {
   if (!result.success || !result.secret) throw new Error(result.error || REGISTER_REFUSED);
 
   await setClientSecret(result.secret);
+  // Yeni kayıt = sunucuda bu kimliğin satırı yeni açıldı (ör. Clients sayfası
+  // temizlendi); eski bildirim adresi orada artık YOK. Gönderildi işareti
+  // silinmezse syncPushToken adresi bir daha göndermiyor, uzman yanıtladığında
+  // bildirim gidecek adres bulunamıyordu.
+  await setConfig('pushTokenSent', '');
   return result.secret;
 }
 
@@ -453,50 +443,73 @@ export async function sendFollowUp(
   }
 }
 
-// "Yeni Öneri İste"/"Yeni İstek Gönder" sonrası eski cevap yalnızca yerelde
-// gizlenir (bkz. useSuggestionStatus/useSimpleRequest), sunucudaki kayıt hep
-// durur — kullanıcı Öneriler sekmesinden geçmiş uzman cevaplarını görebilsin
-// diye bu liste çekilir.
-export async function fetchSuggestionHistory(): Promise<SuggestionHistoryItem[]> {
-  return withAuthRetry(({ clientId, secret }) => retryOnTransient(async () => {
-    const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'history', clientId, secret, target: 'suggestion' }),
-    });
-    if (!response.ok) throw new Error('Geçmiş yüklenemedi.');
-    const result = await readJson(response);
-    if (!result.success) throw new Error(result.error || 'Bir hata oluştu.');
-    return (result.items || []) as SuggestionHistoryItem[];
-  }));
+export type ConsultingRecordType = 'suggestion' | 'evaluation' | 'sell';
+export type ConsultingRecordStatus = 'BEKLİYOR' | 'HAZIR' | 'GÖRÜLDÜ' | 'İPTAL EDİLDİ';
+
+export interface ConsultingRecord {
+  type:      ConsultingRecordType;
+  requestId: string;
+  name:      string | null;
+  createdAt: string;
+  status:    ConsultingRecordStatus;
+  answer:    string | null;
+  // Uzmana gönderilebilecek kalan takip mesajı hakkı (yalnızca kriter/alım
+  // istekleri; satış tahmininde takip mesajı yok).
+  remaining?: number | null;
+  details: {
+    brand?:       string;
+    budget?:      string;
+    yearMin?:     string;
+    yearMax?:     string;
+    caseType?:    string;
+    fuel?:        string;
+    gear?:        string;
+    message?:     string;
+    ilanNo?:      string;
+    model?:       string;
+    package?:     string;
+    year?:        string;
+    km?:          string;
+    heavyDamage?: boolean;
+    panels?:      Partial<SellPanels>;
+    sunroof?:     string;
+  };
 }
 
-export async function fetchEvaluationHistory(): Promise<EvaluationHistoryItem[]> {
+// Danışmanlık Kayıtlarım — üç akıştaki tüm istekler (yanıt bekleyen ve iptal
+// edilenler dahil), en yeniden eskiye. Mesajlar ekranının aksine uzman
+// yanıtlamadan önce de kullanıcı ne gönderdiğini görebilsin diye.
+export async function fetchConsultingRecords(): Promise<ConsultingRecord[]> {
   return withAuthRetry(({ clientId, secret }) => retryOnTransient(async () => {
     const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
       method: 'POST',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'history', clientId, secret, target: 'evaluation' }),
+      body: JSON.stringify({ action: 'records', clientId, secret }),
     });
-    if (!response.ok) throw new Error('Geçmiş yüklenemedi.');
+    if (!response.ok) throw new Error('Kayıtlar yüklenemedi.');
     const result = await readJson(response);
     if (!result.success) throw new Error(result.error || 'Bir hata oluştu.');
-    return (result.items || []) as EvaluationHistoryItem[];
+    return (result.items || []) as ConsultingRecord[];
   }));
 }
 
 // Telefonun push adresini sunucuya bildirir ki uzman cevabı hazırladığında
 // uygulama kapalıyken bildirim gönderilebilsin. Adres (bu kimlik için)
 // değişmediyse tekrar göndermez; hata sessizce yutulur (bildirim isteğe bağlıdır).
+const PUSH_RESYNC_MS = 3 * 24 * 60 * 60 * 1000;
+
 export async function syncPushToken(): Promise<void> {
   try {
     const token = await getExpoPushToken();
     if (!token) return;
 
+    // Aynı adres son 3 gün içinde gönderildiyse tekrar gönderme. Süre sınırı,
+    // sunucudaki adres herhangi bir nedenle silinirse (sayfa temizliği, Expo
+    // "DeviceNotRegistered" sonrası temizlik) kendiliğinden onarılsın diye.
     const sentKey = `${await getClientId()}|${token}`;
-    if ((await getConfig('pushTokenSent')) === sentKey) return;
+    const sentAt = Number((await getConfig('pushTokenSentAt')) || 0);
+    if ((await getConfig('pushTokenSent')) === sentKey && Date.now() - sentAt < PUSH_RESYNC_MS) return;
 
     const usedClientId = await withAuthRetry(async ({ clientId, secret }) => {
       const response = await fetchWithTimeout(APPS_SCRIPT_URL, {
@@ -511,6 +524,7 @@ export async function syncPushToken(): Promise<void> {
       return clientId;
     });
     await setConfig('pushTokenSent', `${usedClientId}|${token}`);
+    await setConfig('pushTokenSentAt', String(Date.now()));
   } catch {
     // sessizce geç
   }

@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { formatDateToString } from '../utils/dateUtils';
 import {
   addRecordNotification, getRecordNotificationIds, clearRecordNotificationRows,
 } from '../services/database';
@@ -38,7 +39,8 @@ const parseTRDate = (dateStr: string): Date | null => {
 
 // Date'i TR formatına çevir
 const toTRDate = (date: Date): string => {
-  return date.toLocaleDateString('tr-TR');
+  // Cihazın yerel ayarına bağlı kalmasın; uygulamanın her yerindeki gg.aa.yyyy.
+  return formatDateToString(date);
 };
 
 const addYears = (date: Date, years: number): Date => {
@@ -60,7 +62,7 @@ export async function sendRecordCreatedNotification(
 ): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: '✅ İşlem Kaydedildi',
+      title: 'İşlem kaydedildi',
       body: `${carName} aracınız için "${recordType}" işlemi başarıyla kaydedildi.`,
     },
     trigger: null,
@@ -89,7 +91,7 @@ export async function scheduleDateReminder(
 
   return Notifications.scheduleNotificationAsync({
     content: {
-      title: `⚠️ ${recordType} Yaklaşıyor`,
+      title: `${recordType} yaklaşıyor`,
       body: `${carName} aracınızın ${recordType.toLowerCase()} tarihi ${reminderDays} güne kaldı! (${nextDateStr})`,
     },
     trigger: {

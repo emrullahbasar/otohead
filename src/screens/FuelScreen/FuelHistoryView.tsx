@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { FuelRecord } from '../../types';
 import FuelHistoryCard from './components/FuelHistoryCard';
 import { styles } from './styles';
+import AdBanner from '../../components/AdBanner';
 import { tokens } from '../../config/tokens';
 
 const t = tokens;
@@ -30,13 +31,16 @@ export default function FuelHistoryView({ filteredHistory, historyLength, filter
     return <Text style={styles.emptyText}>Henüz yakıt kaydı bulunmuyor.</Text>;
   }
 
+  // tr-TR biçimi ("1.234,50") — uygulamanın geri kalanındaki tutarlarla aynı;
+  // toFixed(2) İngilizce "1234.50" gösteriyordu.
   const totalCost = filteredHistory
     .reduce((sum, item) => sum + item.pricePerLiter * item.totalLiters, 0)
-    .toFixed(2);
+    .toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <>
-      <Text style={styles.historyTitle}>GEÇMİŞ KAYITLAR</Text>
+      <View style={{ marginHorizontal: 18 }}><AdBanner /></View>
+      <Text style={styles.historyTitle}>Dolumlar</Text>
 
       <View style={fh.row}>
         <View style={fh.filters}>

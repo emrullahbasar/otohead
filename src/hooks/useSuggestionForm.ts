@@ -2,6 +2,11 @@ import { useState, useCallback } from 'react';
 
 export type ModalType = 'fuel' | 'gear' | 'caseType' | 'brand' | null;
 
+// Doğrulama hatasının ait olduğu alan — form onu kırmızıyla işaretler ve ekran
+// o alana kayar (bkz. useScrollToField).
+export type SuggestionField = 'budget' | 'years' | 'brand' | 'caseType' | 'fuel' | 'gear' | 'extra';
+export interface FieldValidationError { field: SuggestionField; message: string }
+
 interface SuggestionForm {
   name:     string;
   budget:   string;
@@ -13,6 +18,11 @@ interface SuggestionForm {
   gear:     string[];
   extra:    string;
 }
+
+// "Kullanım amacı" açıklamasının alt/üst sınırı — SuggestionForm alanın
+// altındaki sayaçta da bunları kullanır.
+export const EXTRA_MIN_LENGTH = 100;
+export const EXTRA_MAX_LENGTH = 1000;
 
 const INITIAL_FORM: SuggestionForm = {
   name: '', budget: '', yearMin: '', yearMax: '',
@@ -46,27 +56,29 @@ export const useSuggestionForm = () => {
     }
   }, []);
 
-  const validate = (): string | null => {
-    if (!form.budget.trim()) return 'Bütçe alanı zorunludur.';
-    if (!/^\d+$/.test(form.budget) || parseInt(form.budget, 10) <= 0) return 'Geçerli bir bütçe giriniz.';
-    if (!form.yearMin.trim() || !form.yearMax.trim()) return 'Yıl aralığı zorunludur.';
+  // Sıra formdaki alan sırasıyla aynı: kullanıcı ilk eksik alana götürülür.
+  const validate = (): FieldValidationError | null => {
+    const err = (field: SuggestionField, message: string) => ({ field, message });
+    if (!form.budget.trim()) return err('budget', 'Lütfen bütçenizi yazın.');
+    if (!/^\d+$/.test(form.budget) || parseInt(form.budget, 10) <= 0) return err('budget', 'Geçerli bir bütçe giriniz.');
+    if (!form.yearMin.trim() || !form.yearMax.trim()) return err('years', 'Lütfen en düşük ve en yüksek model yılını yazın.');
     if (!/^\d{4}$/.test(form.yearMin) || !/^\d{4}$/.test(form.yearMax)) {
-      return 'Yılları 4 haneli giriniz (örn. 2018).';
+      return err('years', 'Yılları 4 haneli giriniz (örn. 2018).');
     }
-    if (parseInt(form.yearMin, 10) > parseInt(form.yearMax, 10)) return 'Minimum yıl, maksimum yıldan büyük olamaz.';
+    if (parseInt(form.yearMin, 10) > parseInt(form.yearMax, 10)) return err('years', 'Minimum yıl, maksimum yıldan büyük olamaz.');
     if (parseInt(form.yearMin, 10) < 1990 || parseInt(form.yearMax, 10) > new Date().getFullYear() + 1) {
-      return 'Geçerli bir yıl aralığı giriniz.';
+      return err('years', 'Geçerli bir yıl aralığı giriniz.');
     }
-    if (!touched.brand) return 'Marka tercihi seçimi zorunludur.';
-    if (!touched.caseType) return 'Kasa tipi seçimi zorunludur.';
-    if (!touched.fuel) return 'Yakıt tipi seçimi zorunludur.';
-    if (!touched.gear) return 'Vites tipi seçimi zorunludur.';
-    if (!form.extra.trim()) return 'Kullanım amacınızı açıklamanız zorunludur.';
+    if (!touched.brand)    return err('brand', 'Lütfen marka tercihinizi seçin (fark etmiyorsa "Fark Etmez").');
+    if (!touched.caseType) return err('caseType', 'Lütfen kasa tipini seçin (fark etmiyorsa "Fark Etmez").');
+    if (!touched.fuel)     return err('fuel', 'Lütfen yakıt tipini seçin (fark etmiyorsa "Fark Etmez").');
+    if (!touched.gear)     return err('gear', 'Lütfen vites tipini seçin (fark etmiyorsa "Fark Etmez").');
+    if (!form.extra.trim()) return err('extra', 'Lütfen aracı nasıl kullanacağınızı birkaç cümleyle anlatın.');
     // Tek cümlelik ("aile arabası" gibi) bir açıklama uzmanın isabetli bir
     // öneri hazırlaması için yeterli olmuyordu — en az birkaç (3-4) cümlelik
-    // gerçek bir açıklama istiyoruz. ~120 karakter, kabaca 3 kısa cümleye denk.
-    if (form.extra.trim().length < 120) {
-      return 'Size en uygun aracı önerebilmemiz için birkaç cümle daha yazar mısınız? 🙂';
+    // gerçek bir açıklama istiyoruz. ~100 karakter, kabaca 2-3 kısa cümleye denk.
+    if (form.extra.trim().length < EXTRA_MIN_LENGTH) {
+      return err('extra', 'Size en uygun aracı önerebilmemiz için birkaç cümle daha yazar mısınız?');
     }
     return null;
   };

@@ -4,8 +4,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getClientId } from '../../services/database';
-import { PRIVACY_POLICY_URL, CONTACT_EMAIL } from '../../config/legal';
+import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL, CONTACT_EMAIL } from '../../config/legal';
 import { tokens } from '../../config/tokens';
+import { BUSINESS_ENABLED } from '../../business/flags';
 
 const t = tokens;
 
@@ -22,11 +23,11 @@ export default function PrivacyModal({ visible, onClose }: Props) {
     if (visible) getClientId().then(setClientId).catch(() => setClientId(''));
   }, [visible]);
 
-  const openPolicy = async () => {
+  const openUrl = async (url: string) => {
     try {
-      await Linking.openURL(PRIVACY_POLICY_URL);
+      await Linking.openURL(url);
     } catch {
-      Alert.alert('Açılamadı', `Gizlilik politikası şu adreste yayınlanır:\n${PRIVACY_POLICY_URL}`);
+      Alert.alert('Açılamadı', `Metin şu adreste yayınlanır:\n${url}`);
     }
   };
 
@@ -80,6 +81,18 @@ export default function PrivacyModal({ visible, onClose }: Props) {
             adres gibi başka kişisel bilgi istenmez ve paylaşmamanız önerilir.
           </Text>
 
+          {BUSINESS_ENABLED && (
+            <>
+              <Text style={s.sectionTitle}>İŞLETME MODU</Text>
+              <Text style={s.body}>
+                İşletme hesabı açarsanız hesap e-postanız, işletme bilgileriniz ve girdiğiniz araç, müşteri ve iş
+                kayıtları, telefon değişse de kaybolmaması için Avrupa Birliği'ndeki sunucularda saklanır.
+                Müşterilerinize ait bilgilerin veri sorumlusu işletmenizdir. Hesabınızı İşletme Ayarları'ndan
+                tüm verileriyle birlikte silebilirsiniz.
+              </Text>
+            </>
+          )}
+
           <Text style={s.sectionTitle}>CİHAZ KİMLİĞİNİZ</Text>
           <View style={s.idBox}>
             <Text style={s.idText} selectable>{clientId || 'Yükleniyor...'}</Text>
@@ -99,8 +112,12 @@ export default function PrivacyModal({ visible, onClose }: Props) {
             sunucumuzda size ait veri bulunmaz.
           </Text>
 
-          <Pressable style={s.linkRow} onPress={openPolicy}>
-            <Text style={s.linkText}>Gizlilik Politikasının Tamamını Oku</Text>
+          <Pressable style={s.linkRow} onPress={() => openUrl(PRIVACY_POLICY_URL)}>
+            <Text style={s.linkText}>Gizlilik Politikası ve KVKK Aydınlatma Metni</Text>
+            <Text style={s.linkArrow}>›</Text>
+          </Pressable>
+          <Pressable style={[s.linkRow, { marginTop: 0 }]} onPress={() => openUrl(TERMS_OF_USE_URL)}>
+            <Text style={s.linkText}>Kullanım Koşulları</Text>
             <Text style={s.linkArrow}>›</Text>
           </Pressable>
         </ScrollView>

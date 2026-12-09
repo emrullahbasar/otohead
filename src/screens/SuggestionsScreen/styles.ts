@@ -1,4 +1,9 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Dimensions } from 'react-native';
+
+// Seçim penceresinin üst sınırı ekran yüksekliğine göre: yüzde değer, yüksekliği
+// belirsiz sarmalayıcıya göre hesaplanıp kısa içerikte kutuyu içerikten kısa
+// çiziyor, "İptal" düğmesi kutunun dışına taşıyordu.
+const MODAL_MAX_H = Dimensions.get('window').height * 0.78;
 import { tokens } from '../../config/tokens';
 
 const t = tokens;
@@ -58,6 +63,18 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     backgroundColor: t.color.bg.base,
     color: t.color.text.primary,
+  },
+  // Doğrulama hatası olan alan: kırmızı çerçeve + açık kırmızı zemin. Metin
+  // girişi ve seçici kutularında aynı görünüm (input/selector ile birlikte verilir).
+  inputError: {
+    borderColor: t.color.danger.default,
+    backgroundColor: t.color.danger.bg,
+  },
+  fieldError: {
+    ...t.typography.caption,
+    color: t.color.danger.default,
+    fontWeight: '600',
+    marginBottom: t.spacing.xs,
   },
   multilineInput: {
     height: 110,
@@ -165,7 +182,7 @@ export const styles = StyleSheet.create({
     borderTopLeftRadius: t.radius.xl,
     borderTopRightRadius: t.radius.xl,
     padding: t.spacing.lg,
-    maxHeight: '80%',
+    maxHeight: MODAL_MAX_H,
     borderTopWidth: 1,
     borderTopColor: t.color.border.default,
   },
